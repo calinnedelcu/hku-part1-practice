@@ -1,0 +1,490 @@
+/* app.js — user interface (all text in Romanian, questions in English). */
+(function () {
+  'use strict';
+  const H = window.HKU;
+  const LET = H.LET || 'ABCDE';
+  const $ = (s, r) => (r || document).querySelector(s);
+
+  // ------------------------------------------------------------------ helpers
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      const v = attrs[k];
+      if (v === null || v === undefined || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat(Infinity)) { if (c === null || c === undefined || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+    return e;
+  }
+  const mem = {};
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return k in mem ? mem[k] : d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { mem[k] = v; } }
+  };
+  const fmtTime = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  const fmtDate = ts => { const d = new Date(ts), p = x => String(x).padStart(2, '0'); return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+  const pct = (a, b) => (b ? Math.round(100 * a / b) : 0);
+  const stars = d => '★'.repeat(d) + '☆'.repeat(3 - d);
+
+  // ------------------------------------------------------------------ theme
+  function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); }
+  let theme = store.get('hku_theme', null) || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  applyTheme(theme);
+
+  // ------------------------------------------------------------------ modal (replaces confirm())
+  function modal(title, body, buttons) {
+    return new Promise(resolve => {
+      const prev = document.activeElement;
+      const done = v => { ov.remove(); document.removeEventListener('keydown', onKey, true); if (prev && prev.focus) try { prev.focus(); } catch (e) { /* ignore */ } resolve(v); };
+      const bts = buttons.map(b => h('button', { class: 'btn' + (b.primary ? ' primary' : '') + (b.danger ? ' danger' : ''), type: 'button', onclick: () => done(b.value) }, b.label));
+      const ov = h('div', { class: 'ov', role: 'dialog', 'aria-modal': 'true' }, h('div', { class: 'dlg' }, h('h3', { text: title }), h('div', { class: 'bd', text: body }), h('div', { class: 'bt' }, bts)));
+      const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); done(null); } };
+      document.addEventListener('keydown', onKey, true);
+      document.body.append(ov);
+      const pr = bts[bts.length - 1]; if (pr) pr.focus();
+    });
+  }
+  const modalOpen = () => !!document.querySelector('.ov');
+
+  // ------------------------------------------------------------------ shell
+  const top = h('header', { class: 'top' });
+  const main = h('main', { id: 'main' });
+  let KEYS = {};          // per-view keyboard handlers
+  let EX = null;          // running exam
+  let TICK = null;
+  let LAST = null;        // last result
+
+  function setTop(opts) {
+    opts = opts || {};
+    top.textContent = '';
+    const brand = h('button', { class: 'brand', type: 'button', onclick: goHome }, 'HKU Part 1 · Practică');
+    top.append(brand, h('span', { class: 'meta', text: opts.meta || '' }), h('span', { class: 'sp' }));
+    if (opts.mid) top.append(opts.mid);
+    top.append(h('span', { class: 'sp' }));
+    (opts.right || []).forEach(x => top.append(x));
+    top.append(h('button', { class: 'btn sm', type: 'button', title: 'Mod luminos / întunecat', onclick: () => { theme = theme === 'dark' ? 'light' : 'dark'; store.set('hku_theme', theme); applyTheme(theme); } }, '◐ Temă'));
+  }
+  function show(...nodes) { main.textContent = ''; main.append(...nodes.flat(Infinity).filter(n => n !== null && n !== undefined && n !== false)); window.scrollTo(0, 0); }
+  function stopTick() { if (TICK) { clearInterval(TICK); TICK = null; } }
+
+  async function goHome() {
+    if (EX && !EX.done) {
+      const v = await modal('Părăsești testul?', 'Testul este în desfășurare. Dacă ieși acum, rezultatele nu se salvează.', [{ label: 'Rămân', value: false }, { label: 'Ieși fără să salvezi', value: true, danger: true }]);
+      if (!v) return;
+      EX.done = true; EX = null; stopTick();
+    }
+    viewHome();
+  }
+  window.addEventListener('beforeunload', e => { if (EX && !EX.done) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ------------------------------------------------------------------ question rendering
+  function mcView(q, sel, opts) {
+    opts = opts || {};
+    const wrap = h('div', { class: 'opts' + (q.multi ? ' multi' : ''), role: q.multi ? 'group' : 'radiogroup' });
+    function toggle(i) {
+      const at = sel.indexOf(i);
+      if (q.multi) { if (at >= 0) sel.splice(at, 1); else sel.push(i); }
+      else { const had = at >= 0; sel.length = 0; if (!had) sel.push(i); }
+      sel.sort((a, b) => a - b);
+    }
+    function draw() {
+      wrap.textContent = '';
+      q.options.forEach((t, i) => {
+        const on = sel.includes(i), right = opts.reveal && q.correct.includes(i), wrong = opts.reveal && on && !q.correct.includes(i);
+        wrap.append(h('button', {
+          type: 'button', class: 'opt' + (on ? ' sel' : '') + (right ? ' right' : '') + (wrong ? ' wrong' : ''), role: q.multi ? 'checkbox' : 'radio', 'aria-checked': on ? 'true' : 'false',
+          onclick: () => { if (opts.locked) return; toggle(i); draw(); if (opts.onChange) opts.onChange(); }
+        }, h('span', { class: 'ltr' }, LET[i]), h('span', { class: 'otx', text: t })));
+      });
+    }
+    wrap.pick = i => { if (!opts.locked && i < q.options.length) { toggle(i); draw(); if (opts.onChange) opts.onChange(); } };
+    draw();
+    return wrap;
+  }
+  function insertAt(inp, s) {
+    const a = inp.selectionStart === null ? inp.value.length : inp.selectionStart, b = inp.selectionEnd === null ? a : inp.selectionEnd;
+    inp.value = inp.value.slice(0, a) + s + inp.value.slice(b);
+    const p = a + s.length; inp.focus(); inp.setSelectionRange(p, p);
+    inp.dispatchEvent(new Event('input'));
+  }
+  const SYMS = ['√', 'π', '±', '²', '³', '^', '×', '÷', '/', '(', ')', '≤', '≥', '∞', '∪', 'i'];
+  function fillView(q, value, opts) {
+    opts = opts || {};
+    const inp = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Răspuns', placeholder: 'Scrie răspunsul (ex.: 7/25, 4√3, 25π, 1<x<4)' });
+    inp.value = value || '';
+    if (opts.locked) inp.readOnly = true;
+    inp.addEventListener('input', () => { if (opts.onInput) opts.onInput(inp.value); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && opts.onEnter) { e.preventDefault(); opts.onEnter(e.shiftKey); } });
+    const pal = h('div', { class: 'pal', 'aria-label': 'Simboluri' }, SYMS.map(s => h('button', { type: 'button', tabindex: '-1', title: 'Inserează ' + s, onclick: () => { if (!opts.locked) insertAt(inp, s); } }, s)));
+    const box = h('div', null, h('div', { class: 'fill' }, inp), opts.locked ? null : pal);
+    box.input = inp;
+    return box;
+  }
+  function badge(q) { return q.tag === 'real' ? h('span', { class: 'tag real', text: 'raportată de candidați' }) : q.tag === 'mock' ? h('span', { class: 'tag mock', text: 'din mock-test' }) : null; }
+  const typeLabel = q => (q.type === 'mc' ? (q.multi ? 'Grilă · mai multe răspunsuri corecte' : 'Grilă · un singur răspuns') : 'Completează răspunsul');
+  const givenText = (q, g) => {
+    if (g === null || g === undefined || (Array.isArray(g) && !g.length) || g === '') return '— (fără răspuns)';
+    return q.type === 'mc' ? g.map(i => LET[i] + '. ' + q.options[i]).join('; ') : String(g);
+  };
+  const correctLabel = q => (q.type === 'fill' && q.ans && q.ans.k === 'custom' ? 'Exemplu corect' : 'Răspuns corect');
+
+  // ------------------------------------------------------------------ HOME
+  function viewHome() {
+    KEYS = {}; stopTick(); setTop({});
+    const cnt = H.countBank(); let g = 0, f = 0; Object.values(cnt).forEach(c => { g += c.gens; f += c.fixed; });
+    // setup fields
+    const simMin = h('input', { type: 'number', min: '1', max: '180', value: '35', 'aria-label': 'Minute' });
+    const simSeed = h('input', { type: 'text', placeholder: 'opțional', size: '10', 'aria-label': 'Set (seed)' });
+    const simFixed = h('input', { type: 'checkbox' }); simFixed.checked = true;
+    const spMin = h('input', { type: 'number', min: '1', max: '30', value: '3', 'aria-label': 'Minute' });
+    const spMode = h('select', { 'aria-label': 'Format' }, h('option', { value: 'mc' }, 'Grilă (ca la testul vechi)'), h('option', { value: 'fill' }, 'Completare'), h('option', { value: 'mixed' }, 'Amestecat'));
+    const num = (el, d, lo, hi) => { const v = parseFloat(el.value); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+    const seedVal = el => { const v = parseInt(el.value, 10); return isFinite(v) && v > 0 ? v : 0; };
+
+    const cards = h('div', { class: 'grid c2' },
+      h('div', { class: 'card' }, h('h3', null, '1 · Simulare completă ', h('span', { class: 'tag', text: 'format 2026' })),
+        h('p', null, '23 de întrebări în engleză: 10 grilă (uneori mai multe răspunsuri corecte, „all/none of the above”) și 13 cu răspuns de completat. Cronometru, navigator, marcaj, salvare per răspuns, predare automată la 0.'),
+        h('div', { class: 'row' }, h('label', null, 'Minute ', simMin), h('label', null, 'Set ', simSeed)),
+        h('div', { class: 'row' }, h('label', null, simFixed, 'include și întrebările raportate / din mock-test')),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startExam({ kind: 'sim', minutes: num(simMin, 35, 1, 180), seed: seedVal(simSeed), includeFixed: simFixed.checked }) }, 'Începe simularea'))),
+      h('div', { class: 'card' }, h('h3', null, '2 · Sprint de logică ', h('span', { class: 'tag', text: 'format vechi' })),
+        h('p', null, '3 întrebări rapide de tip IQ / logică în 3 minute: șiruri, rudenii, așezări, mincinoși, ceas, calendar, ritm de lucru, roți dințate, viteză medie, cutii etichetate greșit…'),
+        h('div', { class: 'row' }, h('label', null, 'Minute ', spMin), h('label', null, 'Format ', spMode)),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startExam({ kind: 'sprint', minutes: num(spMin, 3, 1, 30), seed: 0, sprintMode: spMode.value }) }, 'Pornește sprintul'))),
+      h('div', { class: 'card' }, h('h3', null, '3 · Exersare pe teme'),
+        h('p', null, 'Fără cronometru. Feedback imediat, răspunsul corect și rezolvarea pe scurt. Alegi tema, dificultatea și tipul întrebării.'),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: viewTopics }, 'Alege o temă'))),
+      h('div', { class: 'card' }, h('h3', null, '4 · Vocabular de matematică'),
+        h('p', null, h('b', null, H.VOCAB.length), ' de termeni engleză → română (și invers): cartonașe și test rapid, pe categorii.'),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => viewVocab() }, 'Deschide vocabularul'))));
+
+    const notes = h('div', { class: 'note' }, h('b', null, 'De reținut'),
+      h('ul', null,
+        h('li', null, 'Conform relatărilor, ai voie cu un calculator fizic și hârtie de ciorne. Aici nu există calculator încorporat.'),
+        h('li', null, 'Pe platforma reală nu poți ieși din tab și nu ai voie să dai refresh (ieșirea din browser se detectează, iar testul poate fi anulat). Aici ți se numără ieșirile din tab ca să te obișnuiești.'),
+        h('li', null, 'Răspunsurile la completare se verifică după valoare: 7/25 = 0,28, 4√3 = 4sqrt3 = 4*sqrt(3), 25π = 25pi, ±25 = 25 sau -25, 1<x<4 = x>1 și x<4.'),
+        h('li', null, 'Răspunsurile salvate pot fi schimbate oricând până la predare. Un răspuns nesalvat nu se ia în calcul.')));
+
+    const hist = store.get('hku_p1_history', []);
+    const histBox = h('div', null, h('h2', null, 'Istoric'));
+    if (!hist.length) histBox.append(h('p', { class: 'lead', text: 'Nicio încercare încă. Rezultatele se păstrează doar în acest browser (localStorage).' }));
+    else {
+      histBox.append(h('table', { class: 'table' }, h('thead', null, h('tr', null, ['Data', 'Mod', 'Scor', 'Timp', 'Set', ''].map(x => h('th', { text: x })))),
+        h('tbody', null, hist.slice(0, 15).map(r => h('tr', null,
+          h('td', { text: fmtDate(r.ts) }), h('td', { text: r.kind === 'sim' ? 'Simulare' : 'Sprint logică' }),
+          h('td', { text: r.score + '/' + r.total + ' (' + pct(r.score, r.total) + '%)' }), h('td', { text: fmtTime(r.secs) + ' / ' + fmtTime(r.limit) }), h('td', { text: '#' + r.seed }),
+          h('td', null, h('button', { class: 'btn sm', type: 'button', title: 'Aceleași întrebări', onclick: () => startExam({ kind: r.kind, minutes: Math.round(r.limit / 60), seed: r.seed, includeFixed: r.includeFixed !== false, sprintMode: r.sprintMode || 'mc' }) }, 'Refă')))))),
+        h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn sm danger', type: 'button', onclick: async () => { if (await modal('Ștergi istoricul?', 'Se șterg toate încercările salvate în acest browser.', [{ label: 'Anulează', value: false }, { label: 'Șterge', value: true, danger: true }])) { store.set('hku_p1_history', []); viewHome(); } } }, 'Șterge istoricul')));
+    }
+    show(h('h1', { text: 'Part 1 · Mathematics & Reasoning' }),
+      h('p', { class: 'lead', text: 'Practică offline pentru prima parte a testului HKU Aptitude. Întrebările sunt în engleză, interfața în română. Fiecare încercare e extrasă din banca de ' + g + ' generatoare parametrice + ' + f + ' întrebări fixe, deci seturile diferă.' }),
+      cards, notes, histBox, h('p', { class: 'foot' }, 'Totul rulează local în browser. Nimic nu se trimite nicăieri.'));
+  }
+
+  // ------------------------------------------------------------------ EXAM (simulation + sprint)
+  function startExam(cfg) {
+    const seed = cfg.seed || H.newSeed();
+    let qs;
+    try { qs = cfg.kind === 'sim' ? H.pickExam(seed, { includeFixed: cfg.includeFixed }) : H.pickSprint(seed, { mode: cfg.sprintMode || 'mc' }); }
+    catch (e) { modal('Eroare la generarea setului', String(e && e.message || e), [{ label: 'OK', value: true, primary: true }]); return; }
+    if (!qs.length) { modal('Eroare', 'Nu s-a putut genera niciun set.', [{ label: 'OK', value: true, primary: true }]); return; }
+    stopTick();
+    const limit = Math.round(cfg.minutes * 60);
+    EX = {
+      cfg: Object.assign({}, cfg, { seed }), qs, limit, start: Date.now(), deadline: Date.now() + limit * 1000, idx: 0, done: false, away: false, tabLeaves: 0,
+      saved: qs.map(() => null), draft: qs.map(() => null), flags: qs.map(() => false), cells: []
+    };
+    qs.forEach((q, i) => { EX.draft[i] = q.type === 'mc' ? [] : ''; });
+    renderExam();
+    TICK = setInterval(tick, 250);
+  }
+  const normDraft = (q, d) => (q.type === 'mc' ? (d || []).slice().sort((a, b) => a - b).join(',') : String(d || '').trim());
+  const isDirty = i => { const q = EX.qs[i]; return normDraft(q, EX.draft[i]) !== normDraft(q, EX.saved[i]); };
+  function saveAnswer(i) {
+    const q = EX.qs[i], d = EX.draft[i];
+    if (q.type === 'mc') EX.saved[i] = d.length ? d.slice().sort((a, b) => a - b) : null; else EX.saved[i] = String(d).trim() || null;
+    updateMarks();
+  }
+  function tick() {
+    if (!EX || EX.done) return;
+    const left = Math.ceil((EX.deadline - Date.now()) / 1000), el = $('#timer');
+    if (el) { el.textContent = fmtTime(left); el.classList.toggle('low', left <= Math.min(300, EX.limit * 0.15)); }
+    if (left <= 0) finishExam(true);
+  }
+  function updateMarks() {
+    if (!EX) return;
+    EX.cells.forEach((c, i) => {
+      const dirty = isDirty(i), sv = EX.saved[i] !== null;
+      c.className = 'cell' + (sv && !dirty ? ' saved' : '') + (dirty ? ' dirty' : '') + (i === EX.idx ? ' cur' : '') + (EX.flags[i] ? ' flag' : '');
+    });
+    const st = $('#state'), i = EX.idx, q = EX.qs[i];
+    if (st) {
+      if (isDirty(i)) { st.className = 'state dirty'; st.textContent = 'Nesalvat'; }
+      else if (EX.saved[i] !== null) { st.className = 'state saved'; st.textContent = 'Salvat: ' + (q.type === 'mc' ? EX.saved[i].map(x => LET[x]).join(', ') : EX.saved[i]); }
+      else { st.className = 'state'; st.textContent = 'Fără răspuns'; }
+    }
+    const fb = $('#flagbtn'); if (fb) fb.textContent = EX.flags[i] ? '⚑ Scoate marcajul' : '⚐ Marchează';
+  }
+  function go(i) { if (!EX || i < 0 || i >= EX.qs.length) return; EX.idx = i; renderExam(); }
+
+  function renderExam() {
+    const E = EX, i = E.idx, q = E.qs[i];
+    const timer = h('span', { class: 'mid', id: 'timer', role: 'timer', 'aria-live': 'off' }, fmtTime(Math.ceil((E.deadline - Date.now()) / 1000)));
+    setTop({
+      meta: (E.cfg.kind === 'sim' ? 'Simulare' : 'Sprint logică') + ' · set #' + E.cfg.seed, mid: timer,
+      right: [h('button', { class: 'btn sm primary', type: 'button', onclick: askFinish }, 'Predă testul')]
+    });
+    tick();
+    const nm = E.qs.length;
+    // navigator
+    E.cells = [];
+    const cells = h('div', { class: 'cells' });
+    E.qs.forEach((qq, k) => { const c = h('button', { type: 'button', class: 'cell', 'aria-label': 'Întrebarea ' + (k + 1), onclick: () => go(k) }, String(k + 1)); E.cells.push(c); cells.append(c); });
+    const nav = h('aside', { class: 'card nav' }, h('h3', { text: 'Navigator' }), cells,
+      h('div', { class: 'legend' }, h('span', null, h('i', { style: 'background:var(--ok-bg);border-color:var(--ok)' }), 'salvat'), h('span', null, h('i', { style: 'background:var(--warn-bg);border-color:var(--warn)' }), 'nesalvat'), h('span', null, '⚑ marcat')),
+      E.cfg.kind === 'sim' ? h('p', { class: 'hint', text: 'Întrebările 1–10: grilă. Întrebările 11–23: completare.' }) : null);
+    // question
+    const left = [];
+    if (E.tabLeaves) left.push(h('div', { class: 'warnbar', id: 'leaves', text: 'Ai ieșit din tab/fereastră de ' + E.tabLeaves + ' ori. Pe platforma reală asta poate duce la descalificare.' }));
+    const body = h('section', { class: 'card' });
+    body.append(h('div', { class: 'qhead' }, h('span', null, 'Întrebarea ' + (i + 1) + ' / ' + nm + ' · ' + typeLabel(q)), h('span', { class: 'state', id: 'state' })), h('div', { class: 'stem', text: q.stem }));
+    let mcEl = null, fillEl = null;
+    if (q.type === 'mc') { mcEl = mcView(q, E.draft[i], { onChange: updateMarks }); body.append(mcEl); }
+    else {
+      fillEl = fillView(q, E.draft[i], { onInput: v => { E.draft[i] = v; updateMarks(); }, onEnter: sh => { saveAnswer(i); if (sh) go(i + 1); } });
+      body.append(fillEl, h('p', { class: 'hint', text: 'Enter = salvează · Shift+Enter = salvează și treci mai departe. Simbolurile de sus se pot și tasta: sqrt(3), pi, +-, <=, >=.' }));
+    }
+    body.append(h('div', { class: 'bar' },
+      h('button', { class: 'btn', type: 'button', disabled: i === 0, onclick: () => go(i - 1) }, '‹ Înapoi'),
+      h('button', { class: 'btn primary', type: 'button', id: 'savebtn', onclick: () => saveAnswer(i) }, 'Salvează răspunsul'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { E.draft[i] = q.type === 'mc' ? [] : ''; E.saved[i] = null; renderExam(); } }, 'Șterge'),
+      h('span', { class: 'sp' }),
+      h('button', { class: 'btn', type: 'button', id: 'flagbtn', onclick: () => { E.flags[i] = !E.flags[i]; updateMarks(); } }),
+      h('button', { class: 'btn', type: 'button', disabled: i === nm - 1, onclick: () => go(i + 1) }, 'Înainte ›')),
+      h('p', { class: 'hint', text: 'Taste: A–D alege varianta · Enter salvează · F marchează · ←/→ navighează (când nu scrii în câmp).' }));
+    left.push(body);
+    show(h('div', { class: 'exam' }, h('div', null, left), nav));
+    updateMarks();
+    KEYS = {
+      letter: k => { if (mcEl) mcEl.pick(k); },
+      enter: () => saveAnswer(i), left: () => go(i - 1), right: () => go(i + 1), flag: () => { E.flags[i] = !E.flags[i]; updateMarks(); }
+    };
+    if (fillEl) fillEl.input.focus();
+  }
+
+  async function askFinish() {
+    const E = EX; if (!E || E.done) return;
+    const n = E.qs.length, saved = E.saved.filter(x => x !== null).length, dirty = E.qs.filter((q, i) => isDirty(i) && normDraft(q, E.draft[i]) !== '').length, flagged = E.flags.filter(Boolean).length;
+    const left = Math.max(0, Math.ceil((E.deadline - Date.now()) / 1000));
+    const lines = ['Răspunsuri salvate: ' + saved + ' din ' + n, 'Fără răspuns: ' + (n - saved), 'Timp rămas: ' + fmtTime(left)];
+    if (dirty) lines.push('Atenție: ' + dirty + ' răspuns(uri) scris(e) dar NESALVAT(e). Nu se iau în calcul.');
+    if (flagged) lines.push('Întrebări marcate: ' + flagged);
+    const v = await modal('Predai testul?', lines.join('\n'), [{ label: 'Continui testul', value: false }, { label: 'Predă', value: true, primary: true }]);
+    if (v && EX === E && !E.done) finishExam(false);
+  }
+
+  function finishExam(auto) {
+    const E = EX; if (!E || E.done) return;
+    E.done = true; stopTick();
+    const used = auto ? E.limit : Math.min(E.limit, Math.round((Date.now() - E.start) / 1000));
+    const rows = E.qs.map((q, i) => { const g = E.saved[i]; const ok = g !== null && H.isCorrect(q, g); return { q, given: g, ok, answered: g !== null, flagged: E.flags[i] }; });
+    const per = {}; rows.forEach(r => { const t = r.q.topic; per[t] = per[t] || { ok: 0, n: 0 }; per[t].n++; if (r.ok) per[t].ok++; });
+    const score = rows.filter(r => r.ok).length;
+    LAST = { cfg: E.cfg, rows, per, score, total: rows.length, secs: used, limit: E.limit, auto, leaves: E.tabLeaves, ts: Date.now() };
+    const hist = store.get('hku_p1_history', []);
+    hist.unshift({ ts: LAST.ts, kind: E.cfg.kind, seed: E.cfg.seed, score, total: rows.length, secs: used, limit: E.limit, includeFixed: E.cfg.includeFixed, sprintMode: E.cfg.sprintMode, per });
+    store.set('hku_p1_history', hist.slice(0, 60));
+    EX = null;
+    viewResults(LAST);
+  }
+
+  // ------------------------------------------------------------------ RESULTS
+  function viewResults(R) {
+    KEYS = {}; setTop({ meta: 'Rezultate' });
+    const unans = R.rows.filter(r => !r.answered).length, wrong = R.rows.filter(r => r.answered && !r.ok).length;
+    const sc = h('div', { class: 'score' },
+      h('div', { class: 'card big' }, h('b', null, R.score + ' / ' + R.total), h('span', null, 'scor (' + pct(R.score, R.total) + '%)')),
+      h('div', { class: 'card big' }, h('b', null, fmtTime(R.secs)), h('span', null, 'timp folosit din ' + fmtTime(R.limit))),
+      h('div', { class: 'card big' }, h('b', null, String(wrong)), h('span', null, 'greșite')),
+      h('div', { class: 'card big' }, h('b', null, String(unans)), h('span', null, 'fără răspuns')));
+    const topics = h('div', { class: 'card' }, h('h3', { text: 'Pe teme' }));
+    Object.keys(R.per).sort((a, b) => (R.per[a].ok / R.per[a].n) - (R.per[b].ok / R.per[b].n)).forEach(t => {
+      const p = R.per[t], v = pct(p.ok, p.n);
+      topics.append(h('div', { class: 'tbar' }, h('span', { text: H.topicRo(t) }), h('div', { class: 'trk' }, h('div', { class: 'fl' + (v < 40 ? ' low' : v < 75 ? ' mid' : ''), style: 'width:' + v + '%' })), h('span', { text: p.ok + '/' + p.n })));
+    });
+    const list = h('div', { id: 'revlist' });
+    let onlyWrong = false;
+    const drawList = () => {
+      list.textContent = '';
+      R.rows.forEach((r, i) => {
+        if (onlyWrong && r.ok) return;
+        const q = r.q, cls = r.ok ? 'ok' : r.answered ? 'no' : 'na';
+        const det = h('details', { class: 'rev ' + cls }, h('summary', null, h('span', { class: 'mk', text: r.ok ? '✓' : r.answered ? '✗' : '–' }),
+          h('span', { class: 'sm', text: (i + 1) + '. ' + q.stem.replace(/\s+/g, ' ') }), badge(q), h('span', { class: 'tag', text: H.topicRo(q.topic) })));
+        const rb = h('div', { class: 'rb' }, h('div', { class: 'stem', text: q.stem }));
+        if (q.type === 'mc') rb.append(mcView(q, Array.isArray(r.given) ? r.given.slice() : [], { locked: true, reveal: true }));
+        rb.append(h('dl', { class: 'ans' }, h('dt', { text: 'Răspunsul tău' }), h('dd', { text: givenText(q, r.given) }), h('dt', { text: correctLabel(q) }), h('dd', { text: q.canon }),
+          h('dt', { text: 'Dificultate' }), h('dd', { text: stars(q.diff) + (r.flagged ? ' · marcată în test' : '') })), h('div', { class: 'sol', text: q.sol }));
+        det.append(rb); list.append(det);
+        if (!r.ok && !onlyWrong && false) det.open = true;
+      });
+      if (!list.children.length) list.append(h('p', { class: 'lead', text: 'Nicio întrebare greșită. Bravo!' }));
+    };
+    drawList();
+    const f = R.cfg;
+    show(h('h1', { text: f.kind === 'sim' ? 'Rezultate · simulare completă' : 'Rezultate · sprint de logică' }),
+      R.auto ? h('div', { class: 'note' }, 'Timpul a expirat: testul a fost predat automat. Răspunsurile nesalvate nu au fost luate în calcul.') : null,
+      R.leaves ? h('div', { class: 'warnbar', text: 'Ai ieșit din tab/fereastră de ' + R.leaves + ' ori în timpul testului. Pe platforma reală ar fi fost o problemă.' }) : null,
+      sc, h('div', { style: 'height:14px' }), topics,
+      h('div', { class: 'bar' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startExam({ kind: f.kind, minutes: Math.round(R.limit / 60), seed: 0, includeFixed: f.includeFixed, sprintMode: f.sprintMode }) }, 'Set nou'),
+        h('button', { class: 'btn', type: 'button', onclick: () => startExam({ kind: f.kind, minutes: Math.round(R.limit / 60), seed: f.seed, includeFixed: f.includeFixed, sprintMode: f.sprintMode }) }, 'Refă același set (#' + f.seed + ')'),
+        h('button', { class: 'btn', type: 'button', onclick: viewHome }, 'Acasă')),
+      h('h2', { text: 'Toate întrebările' }),
+      h('div', { class: 'row', style: 'display:flex;gap:10px;align-items:center;margin-bottom:6px' },
+        h('label', { class: 'hint' }, h('input', { type: 'checkbox', onchange: e => { onlyWrong = e.target.checked; drawList(); } }), ' doar cele greșite / fără răspuns'),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => list.querySelectorAll('details').forEach(d => { d.open = true; }) }, 'Deschide toate'),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => list.querySelectorAll('details').forEach(d => { d.open = false; }) }, 'Închide toate')),
+      list);
+  }
+
+  // ------------------------------------------------------------------ TOPIC PRACTICE
+  function viewTopics() {
+    KEYS = {}; setTop({ meta: 'Exersare pe teme' });
+    const cnt = H.countBank();
+    show(h('h1', { text: 'Exersare pe teme' }), h('p', { class: 'lead', text: 'Alege o temă. Fără cronometru, cu rezolvare după fiecare întrebare.' }),
+      h('div', { class: 'grid c3' }, H.TOPICS.map(t => h('button', { class: 'card', type: 'button', style: 'text-align:left', onclick: () => viewPractice(t.id) }, h('h3', { text: t.ro }), h('p', { text: (cnt[t.id].gens + cnt[t.id].fixed) + ' tipuri de întrebări' + (cnt[t.id].fixed ? ' (' + cnt[t.id].fixed + ' fixe)' : '') })))));
+  }
+  function viewPractice(topic) {
+    const P = { topic, diff: 'all', type: 'all', cat: 'all', rng: H.makeRng(H.newSeed()), recent: [], q: null, checked: false, stats: { ok: 0, n: 0 }, draft: null };
+    const cats = Array.from(new Set(H.entries().filter(e => (e.fixed ? e.fixedItem.topic : e.spec.topic) === topic).map(e => (e.fixed ? e.fixedItem.cat : e.spec.cat)).filter(Boolean)));
+    const catNames = { series: 'șiruri', kb: 'litere / tastatură', kin: 'rudenii', seat: 'așezări', liar: 'mincinoși', clock: 'ceas', calendar: 'calendar', work: 'ritm de lucru', gear: 'roți dințate', speed: 'viteză', box: 'cutii', puzzle: 'ghicitori', ratio: 'rapoarte', knight: 'calul de șah', count: 'numărare', dir: 'direcții', pigeon: 'cutia (Dirichlet)', figure: 'figuri', logic: 'silogisme' };
+    const status = h('span', { class: 'hint' });
+    const holder = h('div');
+    const controls = h('div', { class: 'card row', style: 'display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px' },
+      h('label', null, 'Dificultate ', h('select', { onchange: e => { P.diff = e.target.value; next(); } }, h('option', { value: 'all' }, 'toate'), h('option', { value: '1' }, '★ ușor'), h('option', { value: '2' }, '★★ mediu'), h('option', { value: '3' }, '★★★ greu (AMC)'))),
+      h('label', null, 'Tip ', h('select', { onchange: e => { P.type = e.target.value; next(); } }, h('option', { value: 'all' }, 'oricare'), h('option', { value: 'mc' }, 'grilă'), h('option', { value: 'fill' }, 'completare'))),
+      cats.length > 1 ? h('label', null, 'Categorie ', h('select', { onchange: e => { P.cat = e.target.value; next(); } }, h('option', { value: 'all' }, 'toate'), cats.map(c => h('option', { value: c }, catNames[c] || c)))) : null,
+      h('span', { class: 'sp' }), status, h('button', { class: 'btn sm', type: 'button', onclick: viewTopics }, '‹ Teme'));
+    setTop({ meta: H.topicRo(topic) });
+    show(controls, holder);
+
+    function next() {
+      const q = H.pickTopicQuestion(topic, P.rng, { diff: P.diff, type: P.type, cat: P.cat, recent: P.recent });
+      if (!q) { holder.textContent = ''; holder.append(h('div', { class: 'note', text: 'Nu există întrebări pentru filtrul ales. Schimbă dificultatea sau tipul.' })); KEYS = {}; return; }
+      P.recent.push(q.gid); if (P.recent.length > 12) P.recent.shift();
+      P.q = q; P.checked = false; P.draft = q.type === 'mc' ? [] : '';
+      draw();
+    }
+    function check(giveUp) {
+      if (P.checked) return;
+      const q = P.q; P.checked = true; P.stats.n++;
+      const empty = q.type === 'mc' ? !P.draft.length : !String(P.draft).trim();
+      P.ok = !giveUp && !empty && H.isCorrect(q, P.draft);
+      if (P.ok) P.stats.ok++;
+      P.giveUp = giveUp || empty;
+      draw();
+    }
+    function draw() {
+      const q = P.q; holder.textContent = '';
+      status.textContent = 'Corecte: ' + P.stats.ok + ' / ' + P.stats.n;
+      const card = h('section', { class: 'card' }, h('div', { class: 'qhead' }, h('span', null, typeLabel(q) + ' · ' + stars(q.diff)), badge(q)), h('div', { class: 'stem', text: q.stem }));
+      let mcEl = null, fillEl = null;
+      if (q.type === 'mc') { mcEl = mcView(q, P.draft, { locked: P.checked, reveal: P.checked }); card.append(mcEl); }
+      else { fillEl = fillView(q, P.draft, { locked: P.checked, onInput: v => { P.draft = v; }, onEnter: () => (P.checked ? next() : check(false)) }); card.append(fillEl); }
+      if (P.checked) {
+        card.append(h('div', { class: 'fb ' + (P.ok ? 'ok' : 'no') }, h('b', { text: P.ok ? '✓ Corect' : (P.giveUp ? 'Soluția' : '✗ Greșit') }),
+          h('div', null, correctLabel(q) + ': ', h('b', { text: q.canon })), q.type === 'fill' && !P.ok && !P.giveUp ? h('div', { class: 'hint', text: 'Ai scris: ' + P.draft }) : null),
+          h('div', { class: 'sol', text: q.sol }),
+          h('div', { class: 'bar' }, h('span', { class: 'sp' }), h('button', { class: 'btn primary', type: 'button', id: 'nextbtn', onclick: next }, 'Următoarea ›')));
+      } else {
+        card.append(h('div', { class: 'bar' }, h('button', { class: 'btn primary', type: 'button', onclick: () => check(false) }, 'Verifică'), h('button', { class: 'btn', type: 'button', onclick: () => check(true) }, 'Nu știu — arată rezolvarea'), h('span', { class: 'sp' }), h('span', { class: 'hint', text: 'Enter = verifică / următoarea · A–D = variante' })));
+      }
+      holder.append(card);
+      KEYS = { letter: k => { if (mcEl && !P.checked) mcEl.pick(k); }, enter: () => (P.checked ? next() : check(false)), left: null, right: null, flag: null };
+      if (fillEl && !P.checked) fillEl.input.focus();
+      if (P.checked) { const nb = $('#nextbtn'); if (nb) nb.focus(); }
+    }
+    next();
+  }
+
+  // ------------------------------------------------------------------ VOCABULARY
+  function viewVocab(state) {
+    KEYS = {}; stopTick(); setTop({ meta: 'Vocabular' });
+    const S = state || { tab: 'cards', cat: 'all', dir: 'en', deck: null, i: 0, flip: false, quiz: null };
+    const known = new Set(store.get('hku_vocab_known', []));
+    const pool = () => H.VOCAB.filter(v => S.cat === 'all' || v.cat === S.cat);
+    const shuffle = a => H.makeRng(H.newSeed()).shuffle(a.slice());
+    const redraw = () => viewVocab(S);
+    const catSel = h('select', { onchange: e => { S.cat = e.target.value; S.deck = null; S.quiz = null; redraw(); } }, h('option', { value: 'all' }, 'toate categoriile (' + H.VOCAB.length + ')'), H.VOCAB_CATS.map(c => h('option', { value: c }, c + ' (' + H.VOCAB.filter(v => v.cat === c).length + ')')));
+    catSel.value = S.cat;
+    const dirSel = h('select', { onchange: e => { S.dir = e.target.value; S.quiz = null; redraw(); } }, h('option', { value: 'en' }, 'engleză → română'), h('option', { value: 'ro' }, 'română → engleză'));
+    dirSel.value = S.dir;
+    const tabs = h('div', { class: 'tabs' }, h('button', { class: 'btn' + (S.tab === 'cards' ? ' on' : ''), type: 'button', onclick: () => { S.tab = 'cards'; redraw(); } }, 'Cartonașe'), h('button', { class: 'btn' + (S.tab === 'quiz' ? ' on' : ''), type: 'button', onclick: () => { S.tab = 'quiz'; S.quiz = null; redraw(); } }, 'Test rapid'),
+      h('span', { class: 'sp', style: 'flex:1' }), h('label', { class: 'hint' }, catSel), h('label', { class: 'hint' }, dirSel));
+    const body = h('div');
+    const front = v => (S.dir === 'en' ? v.en : v.ro), back = v => (S.dir === 'en' ? v.ro : v.en);
+
+    if (S.tab === 'cards') {
+      if (!S.deck) { S.deck = shuffle(pool().filter(v => !known.has(v.en))); if (!S.deck.length) S.deck = shuffle(pool()); S.i = 0; S.flip = false; }
+      const total = pool().length, kn = pool().filter(v => known.has(v.en)).length;
+      if (S.i >= S.deck.length) {
+        body.append(h('div', { class: 'card' }, h('h3', { text: 'Pachet terminat' }), h('p', { text: 'Știi ' + kn + ' din ' + total + ' termeni din această categorie.' }), h('div', { class: 'bar' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { S.deck = null; redraw(); } }, 'Reia (doar cele nesigure)'),
+          h('button', { class: 'btn', type: 'button', onclick: () => { store.set('hku_vocab_known', Array.from(known).filter(x => !pool().some(v => v.en === x))); S.deck = null; redraw(); } }, 'Uită progresul categoriei'))));
+      } else {
+        const v = S.deck[S.i];
+        const mark = ok => { if (ok) known.add(v.en); else known.delete(v.en); store.set('hku_vocab_known', Array.from(known)); if (!ok) S.deck.push(v); S.i++; S.flip = false; redraw(); };
+        const flip = () => { S.flip = !S.flip; redraw(); };
+        body.append(h('div', { class: 'card flash', role: 'button', tabindex: '0', onclick: flip, onkeydown: e => { if (e.key === 'Enter') flip(); } }, h('div', null, S.flip ? back(v) : front(v), h('small', { text: S.flip ? v.cat : 'apasă pentru a întoarce (Space)' }))),
+          h('div', { class: 'bar' }, h('button', { class: 'btn', type: 'button', onclick: () => mark(false) }, '← Nu știu'), h('span', { class: 'sp' }), h('span', { class: 'hint', text: (S.i + 1) + ' / ' + S.deck.length + ' · știi ' + kn + '/' + total }), h('span', { class: 'sp' }), h('button', { class: 'btn primary', type: 'button', onclick: () => mark(true) }, 'Știu →')));
+        KEYS = { space: flip, rightArrow: () => mark(true), leftArrow: () => mark(false) };
+      }
+    } else {
+      if (!S.quiz) {
+        const ps = pool(), qs = shuffle(ps).slice(0, Math.min(10, ps.length));
+        S.quiz = { items: qs.map(v => { const wrongs = shuffle(ps.filter(x => x !== v && back(x) !== back(v))).slice(0, 3); const opts = shuffle([v].concat(wrongs)); return { v, opts, pick: null }; }), i: 0 };
+      }
+      const Q = S.quiz;
+      if (Q.i >= Q.items.length) {
+        const ok = Q.items.filter(x => x.pick === x.v).length;
+        body.append(h('div', { class: 'card' }, h('h3', { text: 'Scor: ' + ok + ' / ' + Q.items.length }),
+          Q.items.filter(x => x.pick !== x.v).length ? h('div', null, h('p', { text: 'De repetat:' }), h('ul', null, Q.items.filter(x => x.pick !== x.v).map(x => h('li', null, h('b', { text: x.v.en }), ' = ' + x.v.ro)))) : h('p', { text: 'Fără greșeli.' }),
+          h('div', { class: 'bar' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { S.quiz = null; redraw(); } }, 'Alt test'))));
+      } else {
+        const it = Q.items[Q.i], answered = it.pick !== null;
+        const opts = h('div', { class: 'opts' }, it.opts.map((o, k) => h('button', { type: 'button', class: 'opt' + (answered && o === it.v ? ' right' : '') + (answered && o === it.pick && o !== it.v ? ' wrong' : ''), onclick: () => { if (answered) return; it.pick = o; redraw(); } }, h('span', { class: 'ltr' }, LET[k]), h('span', { class: 'otx', text: back(o) }))));
+        body.append(h('div', { class: 'card' }, h('div', { class: 'qhead' }, h('span', null, 'Întrebarea ' + (Q.i + 1) + ' / ' + Q.items.length)), h('div', { class: 'stem', text: front(it.v) }), opts,
+          answered ? h('div', { class: 'bar' }, h('span', { class: 'sp' }), h('button', { class: 'btn primary', type: 'button', id: 'nextbtn', onclick: () => { Q.i++; redraw(); } }, Q.i === Q.items.length - 1 ? 'Vezi scorul' : 'Următoarea ›')) : null));
+        KEYS = { letter: k => { if (!answered && it.opts[k]) { it.pick = it.opts[k]; redraw(); } }, enter: () => { if (answered) { Q.i++; redraw(); } } };
+      }
+    }
+    show(h('h1', { text: 'Vocabular de matematică' }), tabs, body);
+    const nb = $('#nextbtn'); if (nb) nb.focus();
+  }
+
+  // ------------------------------------------------------------------ global keyboard + tab-leave detection
+  document.addEventListener('keydown', e => {
+    if (modalOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+    if (typing) return;
+    const k = e.key;
+    if (/^[a-eA-E]$/.test(k) && KEYS.letter) { e.preventDefault(); KEYS.letter(k.toUpperCase().charCodeAt(0) - 65); }
+    else if (k === 'Enter' && KEYS.enter && !(t && t.tagName === 'BUTTON')) { e.preventDefault(); KEYS.enter(); }
+    else if ((k === 'f' || k === 'F') && KEYS.flag) { e.preventDefault(); KEYS.flag(); }
+    else if (k === 'ArrowRight') { if (KEYS.rightArrow) { e.preventDefault(); KEYS.rightArrow(); } else if (KEYS.right) { e.preventDefault(); KEYS.right(); } }
+    else if (k === 'ArrowLeft') { if (KEYS.leftArrow) { e.preventDefault(); KEYS.leftArrow(); } else if (KEYS.left) { e.preventDefault(); KEYS.left(); } }
+    else if (k === ' ' && KEYS.space && !(t && t.tagName === 'BUTTON')) { e.preventDefault(); KEYS.space(); }
+  });
+  function leave() { if (EX && !EX.done && !EX.away) { EX.away = true; EX.tabLeaves++; const w = $('#leaves'); if (w) w.textContent = 'Ai ieșit din tab/fereastră de ' + EX.tabLeaves + ' ori. Pe platforma reală asta poate duce la descalificare.'; else if (EX.cells.length) renderExamWarn(); } }
+  function back() { if (EX) EX.away = false; }
+  function renderExamWarn() { const host = $('.exam > div'); if (host && !$('#leaves')) host.prepend(h('div', { class: 'warnbar', id: 'leaves', text: 'Ai ieșit din tab/fereastră de ' + EX.tabLeaves + ' ori. Pe platforma reală asta poate duce la descalificare.' })); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); else back(); });
+  window.addEventListener('blur', leave);
+  window.addEventListener('focus', back);
+
+  // ------------------------------------------------------------------ boot
+  document.body.append(top, main);
+  viewHome();
+})();
