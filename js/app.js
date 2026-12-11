@@ -164,7 +164,7 @@
     const notes = h('div', { class: 'note' }, h('b', null, 'De reținut'),
       h('ul', null,
         h('li', null, 'Conform relatărilor, ai voie cu un calculator fizic și hârtie de ciorne. Aici nu există calculator încorporat.'),
-        h('li', null, 'Pe platforma reală nu poți ieși din tab și nu ai voie să dai refresh (ieșirea din browser se detectează, iar testul poate fi anulat). Aici ți se numără ieșirile din tab ca să te obișnuiești.'),
+        h('li', null, 'Pe platforma reală nu poți ieși din tab și nu ai voie să dai refresh (ieșirea din browser se detectează, iar testul poate fi anulat). Aici nu te oprește nimeni, dar obișnuiește-te să stai în pagină.'),
         h('li', null, 'Răspunsurile la completare se verifică după valoare: 7/25 = 0,28, 4√3 = 4sqrt3 = 4*sqrt(3), 25π = 25pi, ±25 = 25 sau -25, 1<x<4 = x>1 și x<4.'),
         h('li', null, 'Răspunsurile salvate pot fi schimbate oricând până la predare. Un răspuns nesalvat nu se ia în calcul.')));
 
@@ -194,7 +194,7 @@
     stopTick();
     const limit = Math.round(cfg.minutes * 60);
     EX = {
-      cfg: Object.assign({}, cfg, { seed }), qs, limit, start: Date.now(), deadline: Date.now() + limit * 1000, idx: 0, done: false, away: false, tabLeaves: 0,
+      cfg: Object.assign({}, cfg, { seed }), qs, limit, start: Date.now(), deadline: Date.now() + limit * 1000, idx: 0, done: false, 
       saved: qs.map(() => null), draft: qs.map(() => null), flags: qs.map(() => false), cells: []
     };
     qs.forEach((q, i) => { EX.draft[i] = q.type === 'mc' ? [] : ''; });
@@ -248,7 +248,6 @@
       E.cfg.kind === 'sim' ? h('p', { class: 'hint', text: 'Întrebările 1–10: grilă. Întrebările 11–23: completare.' }) : null);
     // question
     const left = [];
-    if (E.tabLeaves) left.push(h('div', { class: 'warnbar', id: 'leaves', text: 'Ai ieșit din tab/fereastră de ' + E.tabLeaves + ' ori. Pe platforma reală asta poate duce la descalificare.' }));
     const body = h('section', { class: 'card' });
     body.append(h('div', { class: 'qhead' }, h('span', null, 'Întrebarea ' + (i + 1) + ' / ' + nm + ' · ' + typeLabel(q)), h('span', { class: 'state', id: 'state' })), h('div', { class: 'stem', text: q.stem }));
     let mcEl = null, fillEl = null;
@@ -293,7 +292,7 @@
     const rows = E.qs.map((q, i) => { const g = E.saved[i]; const ok = g !== null && H.isCorrect(q, g); return { q, given: g, ok, answered: g !== null, flagged: E.flags[i] }; });
     const per = {}; rows.forEach(r => { const t = r.q.topic; per[t] = per[t] || { ok: 0, n: 0 }; per[t].n++; if (r.ok) per[t].ok++; });
     const score = rows.filter(r => r.ok).length;
-    LAST = { cfg: E.cfg, rows, per, score, total: rows.length, secs: used, limit: E.limit, auto, leaves: E.tabLeaves, ts: Date.now() };
+    LAST = { cfg: E.cfg, rows, per, score, total: rows.length, secs: used, limit: E.limit, auto, ts: Date.now() };
     const hist = store.get('hku_p1_history', []);
     hist.unshift({ ts: LAST.ts, kind: E.cfg.kind, seed: E.cfg.seed, score, total: rows.length, secs: used, limit: E.limit, includeFixed: E.cfg.includeFixed, sprintMode: E.cfg.sprintMode, per });
     store.set('hku_p1_history', hist.slice(0, 60));
@@ -337,7 +336,6 @@
     const f = R.cfg;
     show(h('h1', { text: f.kind === 'sim' ? 'Rezultate · simulare completă' : 'Rezultate · sprint de logică' }),
       R.auto ? h('div', { class: 'note' }, 'Timpul a expirat: testul a fost predat automat. Răspunsurile nesalvate nu au fost luate în calcul.') : null,
-      R.leaves ? h('div', { class: 'warnbar', text: 'Ai ieșit din tab/fereastră de ' + R.leaves + ' ori în timpul testului. Pe platforma reală ar fi fost o problemă.' }) : null,
       sc, h('div', { style: 'height:14px' }), topics,
       h('div', { class: 'bar' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startExam({ kind: f.kind, minutes: Math.round(R.limit / 60), seed: 0, includeFixed: f.includeFixed, sprintMode: f.sprintMode }) }, 'Set nou'),
         h('button', { class: 'btn', type: 'button', onclick: () => startExam({ kind: f.kind, minutes: Math.round(R.limit / 60), seed: f.seed, includeFixed: f.includeFixed, sprintMode: f.sprintMode }) }, 'Refă același set (#' + f.seed + ')'),
@@ -477,12 +475,6 @@
     else if (k === 'ArrowLeft') { if (KEYS.leftArrow) { e.preventDefault(); KEYS.leftArrow(); } else if (KEYS.left) { e.preventDefault(); KEYS.left(); } }
     else if (k === ' ' && KEYS.space && !(t && t.tagName === 'BUTTON')) { e.preventDefault(); KEYS.space(); }
   });
-  function leave() { if (EX && !EX.done && !EX.away) { EX.away = true; EX.tabLeaves++; const w = $('#leaves'); if (w) w.textContent = 'Ai ieșit din tab/fereastră de ' + EX.tabLeaves + ' ori. Pe platforma reală asta poate duce la descalificare.'; else if (EX.cells.length) renderExamWarn(); } }
-  function back() { if (EX) EX.away = false; }
-  function renderExamWarn() { const host = $('.exam > div'); if (host && !$('#leaves')) host.prepend(h('div', { class: 'warnbar', id: 'leaves', text: 'Ai ieșit din tab/fereastră de ' + EX.tabLeaves + ' ori. Pe platforma reală asta poate duce la descalificare.' })); }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); else back(); });
-  window.addEventListener('blur', leave);
-  window.addEventListener('focus', back);
 
   // ------------------------------------------------------------------ boot
   document.body.append(top, main);
