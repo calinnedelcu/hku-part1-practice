@@ -198,7 +198,7 @@
     const limit = cfg.untimed ? 0 : Math.round(cfg.minutes * 60);
     EX = {
       cfg: Object.assign({}, cfg, { seed }), qs, limit, start: Date.now(), deadline: limit ? Date.now() + limit * 1000 : Infinity, idx: 0, done: false, 
-      saved: qs.map(() => null), draft: qs.map(() => null), flags: qs.map(() => false), cells: []
+      saved: qs.map(() => null), draft: qs.map(() => null), flags: qs.map(() => false), checked: qs.map(() => false), cells: []
     };
     qs.forEach((q, i) => { EX.draft[i] = q.type === 'mc' ? [] : ''; });
     renderExam();
@@ -219,11 +219,13 @@
     if (el) { el.textContent = fmtTime(left); el.classList.toggle('low', left <= Math.min(300, EX.limit * 0.15)); }
     if (left <= 0) finishExam(true);
   }
+  const isRight = i => EX.saved[i] !== null && H.isCorrect(EX.qs[i], EX.saved[i]);
+  function checkNow(i) { if (!EX || EX.limit) return; saveAnswer(i); EX.checked[i] = true; renderExam(); }
   function updateMarks() {
     if (!EX) return;
     EX.cells.forEach((c, i) => {
       const dirty = isDirty(i), sv = EX.saved[i] !== null;
-      c.className = 'cell' + (sv && !dirty ? ' saved' : '') + (dirty ? ' dirty' : '') + (i === EX.idx ? ' cur' : '') + (EX.flags[i] ? ' flag' : '');
+      c.className = 'cell' + (sv && !dirty ? ' saved' : '') + (dirty ? ' dirty' : '') + (i === EX.idx ? ' cur' : '') + (EX.flags[i] ? ' flag' : '') + (EX.checked[i] ? (isRight(i) ? ' chok' : ' chno') : '');
     });
     const st = $('#state'), i = EX.idx, q = EX.qs[i];
     if (st) {
@@ -236,7 +238,7 @@
   function go(i) { if (!EX || i < 0 || i >= EX.qs.length) return; EX.idx = i; renderExam(); }
 
   function renderExam() {
-    const E = EX, i = E.idx, q = E.qs[i];
+    const E = EX, i = E.idx, q = E.qs[i], instant = !E.limit, chk = E.checked[i];
     const timer = h('span', { class: 'mid', id: 'timer', role: 'timer', 'aria-live': 'off' }, fmtTime(E.limit ? Math.ceil((E.deadline - Date.now()) / 1000) : (Date.now() - E.start) / 1000));
     setTop({
       meta: (E.cfg.kind === 'sim' ? 'Simulare' : 'Sprint logică') + ' · set #' + E.cfg.seed, mid: timer,
@@ -256,25 +258,32 @@
     const body = h('section', { class: 'card' });
     body.append(h('div', { class: 'qhead' }, h('span', null, 'Întrebarea ' + (i + 1) + ' / ' + nm + ' · ' + typeLabel(q)), h('span', { class: 'state', id: 'state' })), h('div', { class: 'stem', text: q.stem }));
     let mcEl = null, fillEl = null;
-    if (q.type === 'mc') { mcEl = mcView(q, E.draft[i], { onChange: updateMarks }); body.append(mcEl); }
+    if (q.type === 'mc') { mcEl = mcView(q, E.draft[i], { onChange: updateMarks, locked: chk, reveal: chk }); body.append(mcEl); }
     else {
-      fillEl = fillView(q, E.draft[i], { onInput: v => { E.draft[i] = v; updateMarks(); }, onEnter: sh => { saveAnswer(i); if (sh) go(i + 1); } });
-      body.append(fillEl, h('p', { class: 'hint', text: 'Enter = salvează · Shift+Enter = salvează și treci mai departe. Simbolurile de sus se pot și tasta: sqrt(3), pi, +-, <=, >=.' }));
+      fillEl = fillView(q, E.draft[i], { locked: chk, onInput: v => { E.draft[i] = v; updateMarks(); }, onEnter: sh => { if (instant && !chk && !isDirty(i) && E.saved[i] !== null) { checkNow(i); return; } saveAnswer(i); if (sh) go(i + 1); } });
+      body.append(fillEl, h('p', { class: 'hint', text: (instant ? 'Enter = salvează, apoi Enter încă o dată = verifică. ' : 'Enter = salvează · Shift+Enter = salvează și treci mai departe. ') + 'Simbolurile de sus se pot și tasta: sqrt(3), pi, +-, <=, >=.' }));
     }
     body.append(h('div', { class: 'bar' },
       h('button', { class: 'btn', type: 'button', disabled: i === 0, onclick: () => go(i - 1) }, '‹ Înapoi'),
-      h('button', { class: 'btn primary', type: 'button', id: 'savebtn', onclick: () => saveAnswer(i) }, 'Salvează răspunsul'),
-      h('button', { class: 'btn', type: 'button', onclick: () => { E.draft[i] = q.type === 'mc' ? [] : ''; E.saved[i] = null; renderExam(); } }, 'Șterge'),
+      chk ? h('button', { class: 'btn primary', type: 'button', onclick: () => { E.checked[i] = false; renderExam(); } }, 'Modifică răspunsul') : [
+        h('button', { class: 'btn' + (instant ? '' : ' primary'), type: 'button', id: 'savebtn', onclick: () => saveAnswer(i) }, 'Salvează răspunsul'),
+        instant ? h('button', { class: 'btn primary', type: 'button', id: 'checkbtn', onclick: () => checkNow(i) }, 'Verifică acum') : null,
+        h('button', { class: 'btn', type: 'button', onclick: () => { E.draft[i] = q.type === 'mc' ? [] : ''; E.saved[i] = null; renderExam(); } }, 'Șterge')],
       h('span', { class: 'sp' }),
       h('button', { class: 'btn', type: 'button', id: 'flagbtn', onclick: () => { E.flags[i] = !E.flags[i]; updateMarks(); } }),
       h('button', { class: 'btn', type: 'button', disabled: i === nm - 1, onclick: () => go(i + 1) }, 'Înainte ›')),
-      h('p', { class: 'hint', text: 'Taste: A–D alege varianta · Enter salvează · F marchează · ←/→ navighează (când nu scrii în câmp).' }));
+      h('p', { class: 'hint', text: (instant ? 'Taste: A–D alege varianta · Enter salvează, Enter din nou verifică · V verifică · F marchează' : 'Taste: A–D alege varianta · Enter salvează · F marchează') + '  · ←/→ navighează (când nu scrii în câmp).' }));
+    if (chk) {
+      const ok = isRight(i);
+      body.append(h('div', { class: 'fb ' + (ok ? 'ok' : 'no') }, h('b', { text: ok ? '✓ Corect' : (E.saved[i] === null ? 'Fără răspuns' : '✗ Greșit') }),
+        h('div', null, correctLabel(q) + ': ', h('b', { text: q.canon })), q.type === 'fill' && E.saved[i] !== null && !ok ? h('div', { class: 'hint', text: 'Ai scris: ' + E.saved[i] }) : null), h('div', { class: 'sol', text: q.sol }));
+    }
     left.push(body);
     show(h('div', { class: 'exam' }, h('div', null, left), nav));
     updateMarks();
     KEYS = {
       letter: k => { if (mcEl) mcEl.pick(k); },
-      enter: () => saveAnswer(i), left: () => go(i - 1), right: () => go(i + 1), flag: () => { E.flags[i] = !E.flags[i]; updateMarks(); }
+      enter: () => { if (instant && chk) go(i + 1); else if (instant && !isDirty(i) && E.saved[i] !== null) checkNow(i); else saveAnswer(i); }, check: instant && !chk ? () => checkNow(i) : null, left: () => go(i - 1), right: () => go(i + 1), flag: () => { E.flags[i] = !E.flags[i]; updateMarks(); }
     };
     if (fillEl) fillEl.input.focus();
   }
@@ -475,6 +484,7 @@
     const k = e.key;
     if (/^[a-eA-E]$/.test(k) && KEYS.letter) { e.preventDefault(); KEYS.letter(k.toUpperCase().charCodeAt(0) - 65); }
     else if (k === 'Enter' && KEYS.enter && !(t && t.tagName === 'BUTTON')) { e.preventDefault(); KEYS.enter(); }
+    else if ((k === 'v' || k === 'V') && KEYS.check) { e.preventDefault(); KEYS.check(); }
     else if ((k === 'f' || k === 'F') && KEYS.flag) { e.preventDefault(); KEYS.flag(); }
     else if (k === 'ArrowRight') { if (KEYS.rightArrow) { e.preventDefault(); KEYS.rightArrow(); } else if (KEYS.right) { e.preventDefault(); KEYS.right(); } }
     else if (k === 'ArrowLeft') { if (KEYS.leftArrow) { e.preventDefault(); KEYS.leftArrow(); } else if (KEYS.left) { e.preventDefault(); KEYS.left(); } }
