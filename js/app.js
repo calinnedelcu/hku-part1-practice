@@ -139,6 +139,7 @@
     const simMin = h('input', { type: 'number', min: '1', max: '180', value: '35', 'aria-label': 'Minute' });
     const simSeed = h('input', { type: 'text', placeholder: 'opțional', size: '10', 'aria-label': 'Set (seed)' });
     const simFixed = h('input', { type: 'checkbox' }); simFixed.checked = true;
+    const simFree = h('input', { type: 'checkbox' }), spFree = h('input', { type: 'checkbox' });
     const spMin = h('input', { type: 'number', min: '1', max: '30', value: '3', 'aria-label': 'Minute' });
     const spMode = h('select', { 'aria-label': 'Format' }, h('option', { value: 'mc' }, 'Grilă (ca la testul vechi)'), h('option', { value: 'fill' }, 'Completare'), h('option', { value: 'mixed' }, 'Amestecat'));
     const num = (el, d, lo, hi) => { const v = parseFloat(el.value); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
@@ -148,12 +149,14 @@
       h('div', { class: 'card' }, h('h3', null, '1 · Simulare completă ', h('span', { class: 'tag', text: 'format 2026' })),
         h('p', null, '23 de întrebări în engleză: 10 grilă (uneori mai multe răspunsuri corecte, „all/none of the above”) și 13 cu răspuns de completat. Cronometru, navigator, marcaj, salvare per răspuns, predare automată la 0.'),
         h('div', { class: 'row' }, h('label', null, 'Minute ', simMin), h('label', null, 'Set ', simSeed)),
+        h('div', { class: 'row' }, h('label', null, simFree, 'fără cronometru (exersare liberă)')),
         h('div', { class: 'row' }, h('label', null, simFixed, 'include și întrebările raportate / din mock-test')),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startExam({ kind: 'sim', minutes: num(simMin, 35, 1, 180), seed: seedVal(simSeed), includeFixed: simFixed.checked }) }, 'Începe simularea'))),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startExam({ kind: 'sim', minutes: num(simMin, 35, 1, 180), seed: seedVal(simSeed), includeFixed: simFixed.checked, untimed: simFree.checked }) }, 'Începe simularea'))),
       h('div', { class: 'card' }, h('h3', null, '2 · Sprint de logică ', h('span', { class: 'tag', text: 'format vechi' })),
         h('p', null, '3 întrebări rapide de tip IQ / logică în 3 minute: șiruri, rudenii, așezări, mincinoși, ceas, calendar, ritm de lucru, roți dințate, viteză medie, cutii etichetate greșit…'),
         h('div', { class: 'row' }, h('label', null, 'Minute ', spMin), h('label', null, 'Format ', spMode)),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startExam({ kind: 'sprint', minutes: num(spMin, 3, 1, 30), seed: 0, sprintMode: spMode.value }) }, 'Pornește sprintul'))),
+        h('div', { class: 'row' }, h('label', null, spFree, 'fără cronometru')),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startExam({ kind: 'sprint', minutes: num(spMin, 3, 1, 30), seed: 0, sprintMode: spMode.value, untimed: spFree.checked }) }, 'Pornește sprintul'))),
       h('div', { class: 'card' }, h('h3', null, '3 · Exersare pe teme'),
         h('p', null, 'Fără cronometru. Feedback imediat, răspunsul corect și rezolvarea pe scurt. Alegi tema, dificultatea și tipul întrebării.'),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: viewTopics }, 'Alege o temă'))),
@@ -175,8 +178,8 @@
       histBox.append(h('table', { class: 'table' }, h('thead', null, h('tr', null, ['Data', 'Mod', 'Scor', 'Timp', 'Set', ''].map(x => h('th', { text: x })))),
         h('tbody', null, hist.slice(0, 15).map(r => h('tr', null,
           h('td', { text: fmtDate(r.ts) }), h('td', { text: r.kind === 'sim' ? 'Simulare' : 'Sprint logică' }),
-          h('td', { text: r.score + '/' + r.total + ' (' + pct(r.score, r.total) + '%)' }), h('td', { text: fmtTime(r.secs) + ' / ' + fmtTime(r.limit) }), h('td', { text: '#' + r.seed }),
-          h('td', null, h('button', { class: 'btn sm', type: 'button', title: 'Aceleași întrebări', onclick: () => startExam({ kind: r.kind, minutes: Math.round(r.limit / 60), seed: r.seed, includeFixed: r.includeFixed !== false, sprintMode: r.sprintMode || 'mc' }) }, 'Refă')))))),
+          h('td', { text: r.score + '/' + r.total + ' (' + pct(r.score, r.total) + '%)' }), h('td', { text: r.limit ? fmtTime(r.secs) + ' / ' + fmtTime(r.limit) : fmtTime(r.secs) + ' (fără limită)' }), h('td', { text: '#' + r.seed }),
+          h('td', null, h('button', { class: 'btn sm', type: 'button', title: 'Aceleași întrebări', onclick: () => startExam({ kind: r.kind, minutes: Math.round(r.limit / 60) || (r.kind === 'sim' ? 35 : 3), untimed: !r.limit, seed: r.seed, includeFixed: r.includeFixed !== false, sprintMode: r.sprintMode || 'mc' }) }, 'Refă')))))),
         h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn sm danger', type: 'button', onclick: async () => { if (await modal('Ștergi istoricul?', 'Se șterg toate încercările salvate în acest browser.', [{ label: 'Anulează', value: false }, { label: 'Șterge', value: true, danger: true }])) { store.set('hku_p1_history', []); viewHome(); } } }, 'Șterge istoricul')));
     }
     show(h('h1', { text: 'Part 1 · Mathematics & Reasoning' }),
@@ -192,9 +195,9 @@
     catch (e) { modal('Eroare la generarea setului', String(e && e.message || e), [{ label: 'OK', value: true, primary: true }]); return; }
     if (!qs.length) { modal('Eroare', 'Nu s-a putut genera niciun set.', [{ label: 'OK', value: true, primary: true }]); return; }
     stopTick();
-    const limit = Math.round(cfg.minutes * 60);
+    const limit = cfg.untimed ? 0 : Math.round(cfg.minutes * 60);
     EX = {
-      cfg: Object.assign({}, cfg, { seed }), qs, limit, start: Date.now(), deadline: Date.now() + limit * 1000, idx: 0, done: false, 
+      cfg: Object.assign({}, cfg, { seed }), qs, limit, start: Date.now(), deadline: limit ? Date.now() + limit * 1000 : Infinity, idx: 0, done: false, 
       saved: qs.map(() => null), draft: qs.map(() => null), flags: qs.map(() => false), cells: []
     };
     qs.forEach((q, i) => { EX.draft[i] = q.type === 'mc' ? [] : ''; });
@@ -210,7 +213,9 @@
   }
   function tick() {
     if (!EX || EX.done) return;
-    const left = Math.ceil((EX.deadline - Date.now()) / 1000), el = $('#timer');
+    const el = $('#timer');
+    if (!EX.limit) { if (el) el.textContent = fmtTime((Date.now() - EX.start) / 1000); return; }
+    const left = Math.ceil((EX.deadline - Date.now()) / 1000);
     if (el) { el.textContent = fmtTime(left); el.classList.toggle('low', left <= Math.min(300, EX.limit * 0.15)); }
     if (left <= 0) finishExam(true);
   }
@@ -232,7 +237,7 @@
 
   function renderExam() {
     const E = EX, i = E.idx, q = E.qs[i];
-    const timer = h('span', { class: 'mid', id: 'timer', role: 'timer', 'aria-live': 'off' }, fmtTime(Math.ceil((E.deadline - Date.now()) / 1000)));
+    const timer = h('span', { class: 'mid', id: 'timer', role: 'timer', 'aria-live': 'off' }, fmtTime(E.limit ? Math.ceil((E.deadline - Date.now()) / 1000) : (Date.now() - E.start) / 1000));
     setTop({
       meta: (E.cfg.kind === 'sim' ? 'Simulare' : 'Sprint logică') + ' · set #' + E.cfg.seed, mid: timer,
       right: [h('button', { class: 'btn sm primary', type: 'button', onclick: askFinish }, 'Predă testul')]
@@ -277,8 +282,8 @@
   async function askFinish() {
     const E = EX; if (!E || E.done) return;
     const n = E.qs.length, saved = E.saved.filter(x => x !== null).length, dirty = E.qs.filter((q, i) => isDirty(i) && normDraft(q, E.draft[i]) !== '').length, flagged = E.flags.filter(Boolean).length;
-    const left = Math.max(0, Math.ceil((E.deadline - Date.now()) / 1000));
-    const lines = ['Răspunsuri salvate: ' + saved + ' din ' + n, 'Fără răspuns: ' + (n - saved), 'Timp rămas: ' + fmtTime(left)];
+    const left = E.limit ? Math.max(0, Math.ceil((E.deadline - Date.now()) / 1000)) : Math.round((Date.now() - E.start) / 1000);
+    const lines = ['Răspunsuri salvate: ' + saved + ' din ' + n, 'Fără răspuns: ' + (n - saved), (E.limit ? 'Timp rămas: ' : 'Timp scurs: ') + fmtTime(left)];
     if (dirty) lines.push('Atenție: ' + dirty + ' răspuns(uri) scris(e) dar NESALVAT(e). Nu se iau în calcul.');
     if (flagged) lines.push('Întrebări marcate: ' + flagged);
     const v = await modal('Predai testul?', lines.join('\n'), [{ label: 'Continui testul', value: false }, { label: 'Predă', value: true, primary: true }]);
@@ -288,7 +293,7 @@
   function finishExam(auto) {
     const E = EX; if (!E || E.done) return;
     E.done = true; stopTick();
-    const used = auto ? E.limit : Math.min(E.limit, Math.round((Date.now() - E.start) / 1000));
+    const used = auto ? E.limit : (E.limit ? Math.min(E.limit, Math.round((Date.now() - E.start) / 1000)) : Math.round((Date.now() - E.start) / 1000));
     const rows = E.qs.map((q, i) => { const g = E.saved[i]; const ok = g !== null && H.isCorrect(q, g); return { q, given: g, ok, answered: g !== null, flagged: E.flags[i] }; });
     const per = {}; rows.forEach(r => { const t = r.q.topic; per[t] = per[t] || { ok: 0, n: 0 }; per[t].n++; if (r.ok) per[t].ok++; });
     const score = rows.filter(r => r.ok).length;
@@ -306,7 +311,7 @@
     const unans = R.rows.filter(r => !r.answered).length, wrong = R.rows.filter(r => r.answered && !r.ok).length;
     const sc = h('div', { class: 'score' },
       h('div', { class: 'card big' }, h('b', null, R.score + ' / ' + R.total), h('span', null, 'scor (' + pct(R.score, R.total) + '%)')),
-      h('div', { class: 'card big' }, h('b', null, fmtTime(R.secs)), h('span', null, 'timp folosit din ' + fmtTime(R.limit))),
+      h('div', { class: 'card big' }, h('b', null, fmtTime(R.secs)), h('span', null, R.limit ? 'timp folosit din ' + fmtTime(R.limit) : 'timp folosit (fără cronometru)')),
       h('div', { class: 'card big' }, h('b', null, String(wrong)), h('span', null, 'greșite')),
       h('div', { class: 'card big' }, h('b', null, String(unans)), h('span', null, 'fără răspuns')));
     const topics = h('div', { class: 'card' }, h('h3', { text: 'Pe teme' }));
@@ -337,8 +342,8 @@
     show(h('h1', { text: f.kind === 'sim' ? 'Rezultate · simulare completă' : 'Rezultate · sprint de logică' }),
       R.auto ? h('div', { class: 'note' }, 'Timpul a expirat: testul a fost predat automat. Răspunsurile nesalvate nu au fost luate în calcul.') : null,
       sc, h('div', { style: 'height:14px' }), topics,
-      h('div', { class: 'bar' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startExam({ kind: f.kind, minutes: Math.round(R.limit / 60), seed: 0, includeFixed: f.includeFixed, sprintMode: f.sprintMode }) }, 'Set nou'),
-        h('button', { class: 'btn', type: 'button', onclick: () => startExam({ kind: f.kind, minutes: Math.round(R.limit / 60), seed: f.seed, includeFixed: f.includeFixed, sprintMode: f.sprintMode }) }, 'Refă același set (#' + f.seed + ')'),
+      h('div', { class: 'bar' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startExam({ kind: f.kind, minutes: Math.round(R.limit / 60) || (f.kind === 'sim' ? 35 : 3), untimed: !R.limit, seed: 0, includeFixed: f.includeFixed, sprintMode: f.sprintMode }) }, 'Set nou'),
+        h('button', { class: 'btn', type: 'button', onclick: () => startExam({ kind: f.kind, minutes: Math.round(R.limit / 60) || (f.kind === 'sim' ? 35 : 3), untimed: !R.limit, seed: f.seed, includeFixed: f.includeFixed, sprintMode: f.sprintMode }) }, 'Refă același set (#' + f.seed + ')'),
         h('button', { class: 'btn', type: 'button', onclick: viewHome }, 'Acasă')),
       h('h2', { text: 'Toate întrebările' }),
       h('div', { class: 'row', style: 'display:flex;gap:10px;align-items:center;margin-bottom:6px' },
