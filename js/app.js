@@ -12,11 +12,17 @@
       const v = attrs[k];
       if (v === null || v === undefined || v === false) continue;
       if (k === 'class') e.className = v;
-      else if (k === 'text') e.textContent = v;
+      else if (k === 'text') { if (typeof v === 'string' && v.indexOf('\u27E6') >= 0) e.innerHTML = H.mxHTML(v); else e.textContent = v; }
+      else if (k === 'math') e.innerHTML = H.mxHTML(v);
       else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
       else e.setAttribute(k, v === true ? '' : v);
     }
-    for (const c of kids.flat(Infinity)) { if (c === null || c === undefined || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+    for (const c of kids.flat(Infinity)) {
+      if (c === null || c === undefined || c === false) continue;
+      if (c.nodeType) { e.append(c); continue; }
+      const t = String(c);
+      if (t.indexOf('\u27E6') >= 0) { const sp = document.createElement('span'); sp.innerHTML = H.mxHTML(t); e.append(sp); } else e.append(document.createTextNode(t));
+    }
     return e;
   }
   const mem = {};
@@ -98,7 +104,7 @@
         wrap.append(h('button', {
           type: 'button', class: 'opt' + (on ? ' sel' : '') + (right ? ' right' : '') + (wrong ? ' wrong' : ''), role: q.multi ? 'checkbox' : 'radio', 'aria-checked': on ? 'true' : 'false',
           onclick: () => { if (opts.locked) return; toggle(i); draw(); if (opts.onChange) opts.onChange(); }
-        }, h('span', { class: 'ltr' }, LET[i]), h('span', { class: 'otx', text: t })));
+        }, h('span', { class: 'ltr' }, LET[i]), h('span', { class: 'otx', [opts.math ? 'math' : 'text']: t })));
       });
     }
     wrap.pick = i => { if (!opts.locked && i < q.options.length) { toggle(i); draw(); if (opts.onChange) opts.onChange(); } };
@@ -525,15 +531,15 @@
 
   function chBlock(b) {
     const kind = b[0], units = [];
-    const unit = (el, text) => { el._s = norm(text); units.push(el); return el; };
+    const unit = (el, text) => { el._s = norm(H.mxFlat(text)); units.push(el); return el; };
     let el;
-    if (kind === 'h') el = unit(h('h4', { class: 'ch', text: b[1] }), b[1]);
-    else if (kind === 'p') el = unit(h('p', { class: 'cp', text: b[1] }), b[1]);
-    else if (kind === 'f') el = h('dl', { class: 'cf' }, b[1].map(r => unit(h('div', { class: 'cr' }, h('dt', { text: r[0] }), h('dd', { text: r[1] })), r[0] + ' ' + r[1])));
-    else if (kind === 'ul') el = h('ul', { class: 'cl' }, b[1].map(t => unit(h('li', { text: t }), t)));
-    else if (kind === 'trap' || kind === 'tip') el = h('div', { class: 'cbox ' + kind }, h('b', { text: kind === 'trap' ? 'Capcane' : 'De reținut' }), h('ul', null, b[1].map(t => unit(h('li', { text: t }), t))));
-    else if (kind === 'ex') el = h('div', { class: 'cbox ex' }, h('b', { text: 'Exemple' }), b[1].map(r => unit(h('div', { class: 'exr' }, h('span', { class: 'q', text: r[0] }), h('span', { class: 'ar', text: r[1] })), r[0] + ' ' + r[1])));
-    else if (kind === 'tbl') el = h('div', { class: 'tw' }, h('table', { class: 'ct' }, h('thead', null, h('tr', null, b[1].map(x => h('th', { text: x })))), h('tbody', null, b[2].map(r => unit(h('tr', null, r.map(c => h('td', { text: c }))), r.join(' '))))));
+    if (kind === 'h') el = unit(h('h4', { class: 'ch', math: b[1] }), b[1]);
+    else if (kind === 'p') el = unit(h('p', { class: 'cp', math: b[1] }), b[1]);
+    else if (kind === 'f') el = h('dl', { class: 'cf' }, b[1].map(r => unit(h('div', { class: 'cr' }, h('dt', { math: r[0] }), h('dd', { math: r[1] })), r[0] + ' ' + r[1])));
+    else if (kind === 'ul') el = h('ul', { class: 'cl' }, b[1].map(t => unit(h('li', { math: t }), t)));
+    else if (kind === 'trap' || kind === 'tip') el = h('div', { class: 'cbox ' + kind }, h('b', { text: kind === 'trap' ? 'Capcane' : 'De reținut' }), h('ul', null, b[1].map(t => unit(h('li', { math: t }), t))));
+    else if (kind === 'ex') el = h('div', { class: 'cbox ex' }, h('b', { text: 'Exemple' }), b[1].map(r => unit(h('div', { class: 'exr' }, h('span', { class: 'q', math: r[0] }), h('span', { class: 'ar', math: r[1] })), r[0] + ' ' + r[1])));
+    else if (kind === 'tbl') el = h('div', { class: 'tw' }, h('table', { class: 'ct' }, h('thead', null, h('tr', null, b[1].map(x => h('th', { math: x })))), h('tbody', null, b[2].map(r => unit(h('tr', null, r.map(c => h('td', { math: c }))), r.join(' '))))));
     else if (kind === 'svg') { el = h('div', { class: 'ucw' }, unitCircleSvg()); el._s = norm('cercul trigonometric unit circle grade radiani cos sin cadrane'); units.push(el); }
     else el = h('div');
     return { el, units, head: kind === 'h' };
@@ -600,7 +606,7 @@
   const TSEL = { sel: null, size: 20, ordered: false, review: false };
   const hashStr = s => { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); };
   let TQL = null;
-  const theoryList = () => TQL || (TQL = (H.THEORY || []).map(t => ({ id: t.sec + ':' + hashStr(t.q), sec: t.sec, q: t.q, opts: t.opts, multi: Array.isArray(t.ans), correct: Array.isArray(t.ans) ? t.ans.slice() : [t.ans], why: t.why })));
+  const theoryList = () => TQL || (TQL = (H.THEORY || []).map(t => ({ id: t.sec + ':' + hashStr(H.mxFlat(t.q)), sec: t.sec, q: t.q, opts: t.opts, multi: Array.isArray(t.ans), correct: Array.isArray(t.ans) ? t.ans.slice() : [t.ans], why: t.why })));
   const theorySecs = () => H.CHEAT.map(s => s.id).filter(id => theoryList().some(q => q.sec === id));
   const loadProg = () => { const p = store.get(TKEY, null); return p && p.q ? p : { q: {}, n: 0 }; };
   const saveProg = p => store.set(TKEY, p);
@@ -721,13 +727,13 @@
     const next = () => { S.i++; viewTheoryRun(S); };
     const checkBtn = h('button', { class: 'btn primary', type: 'button', onclick: answer }, 'Verifică (V)');
     const sync = () => { checkBtn.disabled = !it.sel.length; };
-    const wrap = mcView(it.dq, it.sel, { reveal: it.done, locked: it.done, onChange: () => { if (!it.dq.multi) answer(); else sync(); } });
+    const wrap = mcView(it.dq, it.sel, { math: true, reveal: it.done, locked: it.done, onChange: () => { if (!it.dq.multi) answer(); else sync(); } });
     let fb = null;
     if (it.done) {
       const stat = it.retry ? (it.ok ? 'Corect. Recapitulare: nu se numără în progres.' : 'Greșit din nou. Recapitulare: nu se numără în progres.')
         : it.ok ? (it.now >= GOAL ? (it.was >= GOAL ? 'Recapitulare reușită.' : 'Stăpânită: iese din rotație.') : 'Corect de ' + it.now + ' / ' + GOAL + ' ori. Mai trebuie ' + (GOAL - it.now) + ' în sesiuni viitoare.')
           : 'Greșit: revine la 0 și o mai primești o dată în această sesiune.';
-      fb = h('div', { class: 'fb ' + (it.ok ? 'ok' : 'no') }, h('b', { text: it.ok ? 'Corect ✓' : 'Greșit ✗' }), h('div', { class: 'hint', text: stat }), h('div', { class: 'why', text: q.why }));
+      fb = h('div', { class: 'fb ' + (it.ok ? 'ok' : 'no') }, h('b', { text: it.ok ? 'Corect ✓' : 'Greșit ✗' }), h('div', { class: 'hint', text: stat }), h('div', { class: 'why', math: q.why }));
     }
     const tags = [h('span', { class: 'tag', text: SHORT[q.sec] || q.sec }), h('span', { class: 'tag', text: q.multi ? 'mai multe răspunsuri' : 'un singur răspuns' }), it.retry ? h('span', { class: 'tag real', text: 'recapitulare' }) : null];
     const bar = h('div', { class: 'bar' },
@@ -737,7 +743,7 @@
       it.done ? h('button', { class: 'btn primary', type: 'button', id: 'nextbtn', onclick: next }, last ? 'Vezi rezultatul' : 'Următoarea ›') : (it.dq.multi ? checkBtn : h('span', { class: 'hint', text: 'Alege un răspuns (A–' + LET[it.dq.options.length - 1] + ').' })));
     show(h('div', { class: 'card' }, h('div', { class: 'qhead' }, h('span', null, 'Întrebarea ' + (S.i + 1) + ' / ' + S.items.length), h('span', { class: 'tags' }, tags), h('span', { text: S.correct + ' / ' + S.answered + ' corecte' })),
       h('div', { class: 'pbar thin', role: 'img', 'aria-label': 'Progres în sesiune' }, h('i', { class: 'l', style: 'width:' + (100 * S.i / S.items.length) + '%' })),
-      h('div', { class: 'stem', text: q.q }), wrap, fb, bar));
+      h('div', { class: 'stem', math: q.q }), wrap, fb, bar));
     if (!it.done && it.dq.multi) sync();
     KEYS = {
       letter: k => { if (!it.done) wrap.pick(k); },
@@ -758,7 +764,7 @@
           h('p', { style: 'margin:0 0 6px', text: 'Progres total la teorie: ' + S.before + '% → ' + now.pct + '%' }), pbar(now),
           h('div', { class: 'hint', style: 'margin-top:6px', text: now.mastered + ' stăpânite · ' + now.learning + ' în învățare · ' + now.redo + ' de reluat · ' + now.fresh + ' noi' }))),
       S.wrong.length ? h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', { text: 'De reținut (greșite acum)' }),
-        S.wrong.map(it => h('div', { class: 'wr' }, h('div', { class: 'wq', text: it.q.q }), h('div', { class: 'wa' }, h('b', { text: 'Corect: ' }), shown(it)), h('div', { class: 'hint', text: it.q.why })))) : null,
+        S.wrong.map(it => h('div', { class: 'wr' }, h('div', { class: 'wq', math: it.q.q }), h('div', { class: 'wa' }, h('b', { text: 'Corect: ' }), h('span', { math: shown(it) })), h('div', { class: 'hint', math: it.q.why })))) : null,
       h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startTheory(S.cfg) }, 'Altă sesiune'), h('button', { class: 'btn', type: 'button', onclick: () => viewTheory({ back: S.cfg.back }) }, 'Panoul de progres'), h('button', { class: 'btn', type: 'button', onclick: viewHome }, 'Acasă')));
   }
 

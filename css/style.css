@@ -209,3 +209,12 @@ details.cs[open] > summary::before { content: "▾"; }
 .wa { margin-bottom: 2px; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .tsec .bc { display: none; } .tpct b { font-size: 38px; } }
 @media print { .noprint { display: none !important; } }
+
+/* typeset formulas (js/mx.js) */
+.mx-fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 .14em; line-height: 1.2; white-space: normal; }
+.mx-fr > .mx-fn { padding: 0 .22em .1em; border-bottom: 1.5px solid currentColor; }
+.mx-fr > .mx-fd { padding: .1em .22em 0; }
+.mx-fr .mx-fr { font-size: .92em; }
+.mx-rd { white-space: nowrap; }
+.mx-ov { display: inline-block; border-top: 1.4px solid currentColor; padding: 0 .1em 0 .06em; margin-left: .03em; line-height: 1.15; vertical-align: baseline; white-space: normal; }
+sup, sub { font-size: .72em; line-height: 0; }

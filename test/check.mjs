@@ -230,9 +230,34 @@ if (H.VOCAB) {
     ok(H.VOCAB.some(v => v.en.toLowerCase() === w), 'vocab', 'missing required term ' + w);
 } else fail('vocab', 'HKU.VOCAB missing');
 
+// ---------------------------------------------------------------- formula typesetter (js/mx.js)
+if (H.mxHTML) {
+  const strs = [];
+  (H.CHEAT || []).forEach(S => { strs.push(S.title, S.sub || ''); S.blocks.forEach(b => {
+    if (b[0] === 'h' || b[0] === 'p') strs.push(b[1]);
+    else if (b[0] === 'tbl') { b[1].forEach(x => strs.push(x)); b[2].forEach(r => r.forEach(c => strs.push(c))); }
+    else if (b[0] === 'svg') return;
+    else b[1].forEach(r => Array.isArray(r) ? r.forEach(x => strs.push(x)) : strs.push(r));
+  }); });
+  let marks = 0;
+  strs.forEach(t => { const m = H.mxCheck(t); if (m) fail('typeset', m + ' in: ' + String(t).slice(0, 60)); marks += (String(t).match(/\u27E6/g) || []).length; });
+  console.log('Typesetter: cheat sheet has ' + marks + ' fractions drawn as fractions');
+  const T2 = (inp, want, label) => { const got = H.mxHTML(inp); if (got !== want) fail('typeset', (label || inp) + ' -> ' + got); };
+  const fr = (n, d) => '<span class="mx-fr"><span class="mx-fn">' + n + '</span><span class="mx-fd">' + d + '</span></span>';
+  T2('x = \u27E6−b/(2a)\u27E7', 'x = ' + fr('−b', '2a'), 'simple fraction, parens removed from denominator');
+  T2('\u27E6(a + b)/(c + d)\u27E7', fr('a + b', 'c + d'), 'both sides parenthesised');
+  T2('\u27E6n(n + 1)/2\u27E7', fr('n(n + 1)', '2'), 'product keeps its parens');
+  T2('√(a² + b²)', '<span class="mx-rd">√<span class="mx-ov">a² + b²</span></span>', 'radical with group');
+  T2('√3', '<span class="mx-rd">√<span class="mx-ov">3</span></span>', 'radical with number');
+  T2('log_a b, x^2, e^(−x)', 'log<sub>a</sub> b, x<sup>2</sup>, e<sup>−x</sup>', 'sub/sup shortcuts');
+  T2('a < b & c > d', 'a &lt; b &amp; c &gt; d', 'html escaping');
+  T2('\u27E6\u27E61/2\u27E7/3\u27E7', fr(fr('1', '2'), '3'), 'nested fractions');
+  ok(H.mxFlat('x \u27E6a/b\u27E7') === 'x a/b', 'typeset', 'mxFlat must restore the plain text');
+}
+
 // ---------------------------------------------------------------- theory quiz bank
 if (H.THEORY && H.THEORY.length) {
-  const r = lintTheory(H.THEORY, 'theory');
+  const r = lintTheory(H.THEORY, 'theory', H.mxCheck);
   console.log('Theory quiz: ' + r.count + ' questions — ' + Object.entries(r.bySec).map(([k, v]) => k + ' ' + v).join(' · '));
   r.errors.forEach(e => fail('theory', e)); r.warns.forEach(w => console.log('  WARN ' + w));
   const ids = new Set((H.CHEAT || []).map(x => x.id));

@@ -12,9 +12,9 @@ const root = path.join(here, '..');
 export const SECTIONS = ['plan', 'map', 'read', 'alg', 'wp', 'func', 'ineq', 'seq', 'trig', 'ageo', 'plane', 'solid', 'cplx', 'comb', 'prob', 'stat', 'logic', 'traps', 'quick', 'tables'];
 
 const BAD_MARKUP = /\^\{|_\{|\\frac|\\sqrt|\\cdot|\$\{|undefined|NaN|\[object|\bnull\b|\$\$/;
-const norm = s => String(s).toLowerCase().replace(/\s+/g, ' ').trim();
+const norm = s => String(s).replace(/[\u27E6\u27E7]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-export function lint(list, label = 'bank') {
+export function lint(list, label = 'bank', mxCheck = () => '') {
   const errors = [], warns = [];
   const err = (i, m) => errors.push(`[${label} #${i}] ${m}`);
   const warn = (i, m) => warns.push(`[${label} #${i}] ${m}`);
@@ -47,6 +47,7 @@ export function lint(list, label = 'bank') {
     }
     if (typeof t.why !== 'string' || t.why.trim().length < 15 || t.why.length > 600) err(where, 'explanation (why) missing, shorter than 15 or longer than 600 chars: ' + String(t.q).slice(0, 60));
     for (const [name, v] of [['q', t.q], ['why', t.why], ...((t.opts || []).map((o, k) => ['opt' + k, o]))]) if (typeof v === 'string' && BAD_MARKUP.test(v)) err(where, 'leftover markup / placeholder in ' + name + ': ' + v.slice(0, 60));
+    for (const [name, v] of [['q', t.q], ['why', t.why], ...((t.opts || []).map((o, k) => ['opt' + k, o]))]) { const m = typeof v === 'string' ? mxCheck(v) : ''; if (m) err(where, 'fraction mark in ' + name + ': ' + m); }
     const key = norm(t.q);
     if (seenQ.has(key)) err(where, 'duplicate question (same text as #' + seenQ.get(key) + ')'); else seenQ.set(key, where);
     bySec[t.sec] = (bySec[t.sec] || 0) + 1;
@@ -64,7 +65,9 @@ export function loadBank(files) {
   sandbox.HKU = sandbox.window.HKU;
   vm.createContext(sandbox);
   for (const f of files) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, { filename: f });
-  return sandbox.window.HKU.THEORY || [];
+  const list = sandbox.window.HKU.THEORY || [];
+  list.mxCheck = sandbox.window.HKU.mxCheck;
+  return list;
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -72,8 +75,8 @@ if (isMain) {
   let files = process.argv.slice(2);
   if (!files.length) files = fs.readdirSync(path.join(root, 'js')).filter(f => /^quiz-.*\.js$/.test(f)).map(f => path.join(root, 'js', f));
   files = files.map(f => path.resolve(f));
-  const list = loadBank(files);
-  const r = lint(list, files.map(f => path.basename(f)).join('+'));
+  const list = loadBank([path.join(root, 'js', 'mx.js'), ...files]);
+  const r = lint(list, files.map(f => path.basename(f)).join('+'), list.mxCheck);
   console.log(`Theory bank: ${r.count} questions from ${files.length} file(s)`);
   console.log(Object.entries(r.bySec).map(([k, v]) => k + ' ' + v).join(' · '));
   r.warns.slice(0, 20).forEach(w => console.log('  WARN ' + w));
