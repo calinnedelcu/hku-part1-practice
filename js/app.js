@@ -602,11 +602,12 @@
 
   // ------------------------------------------------------------------ THEORY QUIZ (what the cheat sheet says; mastery by repetition)
   // A question is retired after GOAL correct answers in a row, each in a different session; a wrong answer sends it back to 0.
+  // Each question carries a fixed id (quiz-*.js, 6th argument of add) so rewording a question never resets saved progress.
   const GOAL = 3, TKEY = 'hku_p1_theory';
   const TSEL = { sel: null, size: 20, ordered: false, review: false };
   const hashStr = s => { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); };
   let TQL = null;
-  const theoryList = () => TQL || (TQL = (H.THEORY || []).map(t => ({ id: t.sec + ':' + hashStr(H.mxFlat(t.q)), sec: t.sec, q: t.q, opts: t.opts, multi: Array.isArray(t.ans), correct: Array.isArray(t.ans) ? t.ans.slice() : [t.ans], why: t.why })));
+  const theoryList = () => TQL || (TQL = (H.THEORY || []).map(t => ({ id: t.id || (t.sec + ':' + hashStr(H.mxFlat(t.q))), sec: t.sec, q: t.q, opts: t.opts, multi: Array.isArray(t.ans), correct: Array.isArray(t.ans) ? t.ans.slice() : [t.ans], why: t.why })));
   const theorySecs = () => H.CHEAT.map(s => s.id).filter(id => theoryList().some(q => q.sec === id));
   const loadProg = () => { const p = store.get(TKEY, null); return p && p.q ? p : { q: {}, n: 0 }; };
   const saveProg = p => store.set(TKEY, p);

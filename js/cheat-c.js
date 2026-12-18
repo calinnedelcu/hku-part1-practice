@@ -290,7 +290,7 @@
     ['h', `Corelație și regresie`],
     ['f', [
       [`Corelația r`, `între −1 și 1;  ±1: relație liniară perfectă;  0: nicio relație liniară;  semnul = sensul`],
-      [`Dreapta de regresie`, `ŷ = a + bx;  b = ⟦Σ(x − x̄)(y − ȳ)/Σ(x − x̄)²⟧ = r·s_⟦y/s⟧_x;  a = ȳ − b·x̄;  trece prin (x̄, ȳ)`],
+      [`Dreapta de regresie`, `ŷ = a + bx;  b = ⟦Σ(x − x̄)(y − ȳ)/Σ(x − x̄)²⟧ = r·⟦s_y/s_x⟧;  a = ȳ − b·x̄;  trece prin (x̄, ȳ)`],
       [`Interpretare`, `b: schimbarea medie a lui y la creșterea cu 1 a lui x;  corelație ≠ cauzalitate`],
       [`Coeficientul de determinare`, `r² = proporția din variația lui y explicată de x`],
     ]],

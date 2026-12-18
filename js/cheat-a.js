@@ -374,13 +374,13 @@
     ['f', [
       [`Dublare / înjumătățire`, `N(t) = N₀·2^(⟦t/T⟧), T = timpul de dublare;  N(t) = N₀·(½)^(⟦t/T⟧), T = timpul de înjumătățire;  numeri câte perioade încap în t`],
       [`Rată procentuală pe perioadă`, `N(t) = N₀(1 + r)ᵗ (creștere) sau N₀(1 − r)ᵗ (scădere);  timpul: t = ⟦ln(⟦N/N₀⟧)/ln(1 ± r)⟧`],
-      [`Forma continuă`, `N(t) = N₀·e^(kt);  timp de dublare ln ⟦2/k⟧ ≈ ⟦0,693/k⟧;  k < 0: descreștere`],
+      [`Forma continuă`, `N(t) = N₀·e^(kt);  timp de dublare ⟦ln 2/k⟧ ≈ ⟦0,693/k⟧;  k < 0: descreștere`],
       [`Aflarea timpului`, `aᵗ = b ⇒ t = ⟦ln b/ln a⟧;  la grile înlocuiești variantele`],
     ]],
     ['ex', [
       [`80 g cu timpul de înjumătățire 3 h; cât rămâne după 9 h`, `⟦9/3⟧ = 3 înjumătățiri ⇒ ⟦80/2³⟧ = 10 g`],
       [`Populația se dublează la fiecare 5 ani; după 20 de ani`, `4 dublări ⇒ × 2⁴ = 16`],
-      [`Creștere de 5% pe an; în cât timp se triplează`, `t = ln ⟦3/ln 1⟧,05 ≈ 22,5 ani`],
+      [`Creștere de 5% pe an; în cât timp se triplează`, `t = ⟦ln 3/ln 1,05⟧ ≈ 22,5 ani`],
       [`1000 la 8% compus anual; după 3 ani`, `1000·1,08³ = 1259,712`],
     ]],
     ['h', `Vârste, cifre, medii`],

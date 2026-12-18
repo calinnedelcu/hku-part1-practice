@@ -19,6 +19,7 @@ export function lint(list, label = 'bank', mxCheck = () => '') {
   const err = (i, m) => errors.push(`[${label} #${i}] ${m}`);
   const warn = (i, m) => warns.push(`[${label} #${i}] ${m}`);
   const seenQ = new Map();
+  const seenId = new Set();
   const bySec = {};
   let longestCorrect = 0, singles = 0; const idx = {};
   list.forEach((t, i) => {
@@ -48,6 +49,8 @@ export function lint(list, label = 'bank', mxCheck = () => '') {
     if (typeof t.why !== 'string' || t.why.trim().length < 15 || t.why.length > 600) err(where, 'explanation (why) missing, shorter than 15 or longer than 600 chars: ' + String(t.q).slice(0, 60));
     for (const [name, v] of [['q', t.q], ['why', t.why], ...((t.opts || []).map((o, k) => ['opt' + k, o]))]) if (typeof v === 'string' && BAD_MARKUP.test(v)) err(where, 'leftover markup / placeholder in ' + name + ': ' + v.slice(0, 60));
     for (const [name, v] of [['q', t.q], ['why', t.why], ...((t.opts || []).map((o, k) => ['opt' + k, o]))]) { const m = typeof v === 'string' ? mxCheck(v) : ''; if (m) err(where, 'fraction mark in ' + name + ': ' + m); }
+    if (t.id !== undefined && (typeof t.id !== 'string' || !/^[a-z]+:[0-9a-z]+$/.test(t.id) || t.id.split(':')[0] !== t.sec)) err(where, 'bad id ' + JSON.stringify(t.id) + ' (expected "<sec>:<hash>"): ' + String(t.q).slice(0, 60));
+    if (t.id !== undefined) { if (seenId.has(t.id)) err(where, 'duplicate id ' + t.id); else seenId.add(t.id); }
     const key = norm(t.q);
     if (seenQ.has(key)) err(where, 'duplicate question (same text as #' + seenQ.get(key) + ')'); else seenQ.set(key, where);
     bySec[t.sec] = (bySec[t.sec] || 0) + 1;
