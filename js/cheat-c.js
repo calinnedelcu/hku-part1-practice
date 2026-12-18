@@ -80,6 +80,7 @@
       [`Complementul`, `„cel puțin unul” = total − niciunul;  „nu toate” = total − toate`],
       [`Ordine?`, `contează ordinea: permutări / aranjamente;  nu contează: combinări`],
       [`Repetiții?`, `cu repetiție: puteri (nᵏ);  fără repetiție: produse descrescătoare`],
+      [`Palindroame`, `cu n cifre: 9·10^(⌈n/2⌉ − 1);  3 cifre: 90;  4 cifre: 90;  5 cifre: 900 (prima cifră nu e 0, a doua jumătate se oglindește)`],
     ]],
     ['h', `Formule`],
     ['f', [
@@ -184,6 +185,13 @@
       [`Fără întoarcere / cu întoarcere`, `produs de fracții cu numitori care scad / aceleași fracții`],
       [`Probabilitate geometrică`, `P = lungime (arie, volum) favorabilă / totală`],
     ]],
+    ['h', `Paradoxuri clasice`],
+    ['f', [
+      [`Monty Hall`, `3 uși, o mașină; alegi una, prezentatorul (care știe) deschide o ușă goală; dacă schimbi, câștigi cu 2/3, dacă rămâi, 1/3`],
+      [`Doi copii`, `„cel puțin una e fată”: P(ambele fete) = 1/3 (cazurile FF, FB, BF);  „cea mai mare e fată”: 1/2`],
+      [`Ziua de naștere`, `între 23 de persoane, P(cel puțin două în aceeași zi) ≈ 0,507;  P(toate diferite) = 365·364·…·(365 − n + 1)/365ⁿ, iar cel puțin două = 1 minus aceasta`],
+      [`Test medical (Bayes)`, `boală rară, test bun: P(boală | test pozitiv) e adesea mică;  calculezi cu un tabel de 10 000 de oameni`],
+    ]],
     ['h', `Valoarea medie și varianța`],
     ['f', [
       [`Definiții`, `E[X] = Σ x·P(x);  Var(X) = E[X²] − (E[X])²;  σ = √Var`],
@@ -261,6 +269,15 @@
       [`Varianța`, `a²·σ²`],
       [`Amplitudinea / IQR`, `|a|·valoarea`],
       [`Adaugi o constantă (a = 1)`, `media crește cu b, abaterea standard NU se schimbă`],
+    ]],
+    ['h', `Date grupate (pe clase)`],
+    ['f', [
+      [`Media estimată`, `Σ(f·mijlocul clasei)/Σf;  mijlocul = (limita inferioară + limita superioară)/2`],
+      [`Clasa modală / clasa mediană`, `clasa cu frecvența cea mai mare / clasa în care frecvența cumulată depășește n/2`],
+      [`Frecvența relativă`, `f/n, suma lor e 1;  unghiul în diagrama circulară = 360°·f/n`],
+    ]],
+    ['ex', [
+      [`Clasele 0–10 (f = 2), 10–20 (f = 5), 20–30 (f = 3): media estimată`, `mijlocuri 5, 15, 25 ⇒ (10 + 75 + 75)/10 = 16`],
     ]],
     ['h', `Cum se compară seturi de date`],
     ['ul', [
@@ -409,6 +426,7 @@
       [`Strângeri de mână`, `n persoane: C(n, 2)`],
       [`Triunghiuri într-un triunghi mare de latură n, împărțit în triunghiuri mici de latură 1`, `⌊n(n + 2)(2n + 1)/8⌋;  n = 1, 2, 3, 4: 1, 5, 13, 27`],
       [`Pătrat magic 3×3`, `suma pe linie 15, centrul 5, suma 1 + … + 9 = 45`],
+      [`Cifre romane`, `I 1, V 5, X 10, L 50, C 100, D 500, M 1000;  IV 4, IX 9, XL 40, XC 90, CD 400, CM 900;  2026 = MMXXVI`],
     ]],
     ['ex', [
       [`Ora 4:30: unghiul dintre ace`, `|120 − 165| = 45°`],

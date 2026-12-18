@@ -255,6 +255,11 @@
       [`Sferă`, `(x − a)² + (y − b)² + (z − c)² = r²`],
       [`Unghi între vectori`, `cos θ = a·b/(|a||b|);  unghiul între drepte: cu |cos|`],
     ]],
+    ['h', `Coordonate parametrice și polare (recunoaștere)`],
+    ['f', [
+      [`Parametric`, `x = x₀ + at, y = y₀ + bt: dreaptă;  x = r cos t, y = r sin t: cerc de rază r;  elimini t (exprimi t dintr-o ecuație sau folosești cos²t + sin²t = 1)`],
+      [`Polar`, `x = r cos θ, y = r sin θ;  r² = x² + y²;  tan θ = y/x (verifică cadranul);  z = r(cos θ + i sin θ);  (2, π/2) ↔ (0, 2)`],
+    ]],
   ]},
 
   // ====================================================================================================
@@ -274,6 +279,7 @@
       [`Mediane`, `se întâlnesc în centrul de greutate G, care împarte fiecare mediană în raportul 2 : 1 de la vârf;  cele 6 triunghiuri mici au arii egale`],
       [`Alte puncte`, `centrul cercului circumscris: mediatoarele;  centrul cercului înscris: bisectoarele;  ortocentrul: înălțimile`],
       [`Mediana`, `mₐ² = (2b² + 2c² − a²)/4`],
+      [`Raze și Stewart`, `r = A/s (s = semiperimetrul);  R = abc/(4A);  13-14-15: A = 84, s = 21 ⇒ r = 4, R = 65/8;  Stewart: cevianul AD = d, cu BD = m, DC = n, a = m + n:  b²m + c²n = a(d² + mn)`],
       [`Triunghiuri cu aceeași înălțime`, `raportul ariilor = raportul bazelor;  o mediană împarte aria în două părți egale`],
     ]],
     ['h', `Congruență și asemănare`],

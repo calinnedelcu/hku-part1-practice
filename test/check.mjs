@@ -340,6 +340,49 @@ else {
   { // cubic: stationary points exist iff b^2 - 3ac > 0; inflection at -b/(3a); Vieta for quadratics
     const a = 2, b = -3, c = -1; near(-b / (3 * a), 0.5, 'inflection'); ok(b * b - 3 * a * c > 0, 'cheat-num', 'cubic has two critical points');
     const A = 1, B = -5, Cc = 6, disc = B * B - 4 * A * Cc; near((-B + Math.sqrt(disc)) / (2 * A) + (-B - Math.sqrt(disc)) / (2 * A), -B / A, 'Vieta sum'); near(((-B + Math.sqrt(disc)) / 2) * ((-B - Math.sqrt(disc)) / 2), Cc / A, 'Vieta product'); }
+  { // added in the "what did we miss" pass: number theory, growth, programming, triangle radii, classics
+    // 3x + 5y = 41 with x, y >= 1: exactly (2,7), (7,4), (12,1)
+    const sols = []; for (let x = 1; x <= 41; x++) for (let y = 1; y <= 41; y++) if (3 * x + 5 * y === 41) sols.push(x + ',' + y); eq(sols.join(' '), '2,7 7,4 12,1', 'diophantine 3x+5y=41');
+    // Frobenius: largest total that cannot be formed
+    const canForm = (coins, n) => { const dp = new Array(n + 1).fill(false); dp[0] = true; for (let i = 1; i <= n; i++) for (const c of coins) if (i >= c && dp[i - c]) dp[i] = true; return dp; };
+    { const d = canForm([3, 5], 100); let last = -1; for (let i = 0; i <= 100; i++) if (!d[i]) last = i; eq(last, 3 * 5 - 3 - 5, 'Frobenius 3,5'); }
+    { const d = canForm([6, 9, 20], 200); let last = -1; for (let i = 0; i <= 200; i++) if (!d[i]) last = i; eq(last, 43, 'McNuggets 6,9,20'); }
+    // simultaneous remainders
+    { let x = 1; while (!(x % 3 === 2 && x % 5 === 3)) x++; eq(x, 8, 'CRT 2 mod 3, 3 mod 5'); let y = 1; while (!(y % 2 === 1 && y % 3 === 2 && y % 4 === 3 && y % 5 === 4)) y++; eq(y, 59, 'remainders 1,2,3,4 mod 2,3,4,5'); }
+    // composite numbers that look prime (up to 400) and prime count
+    for (const [n, a1, b1] of [[51, 3, 17], [57, 3, 19], [87, 3, 29], [91, 7, 13], [119, 7, 17], [133, 7, 19], [143, 11, 13], [161, 7, 23], [187, 11, 17], [203, 7, 29], [209, 11, 19], [221, 13, 17], [247, 13, 19], [253, 11, 23], [259, 7, 37], [289, 17, 17], [299, 13, 23], [301, 7, 43], [319, 11, 29], [323, 17, 19], [341, 11, 31], [343, 7, 49], [361, 19, 19], [377, 13, 29], [391, 17, 23]]) eq(a1 * b1, n, 'fake prime ' + n);
+    { const isP = n => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; }; let c100 = 0, c400 = 0; for (let n = 1; n <= 400; n++) if (isP(n)) { c400++; if (n <= 100) c100++; } eq(c100 + ',' + c400, '25,78', 'primes up to 100 and 400'); }
+    // palindromes
+    { const cnt = d => { let c = 0; for (let n = 10 ** (d - 1); n < 10 ** d; n++) { const t = String(n); if (t === [...t].reverse().join('')) c++; } return c; }; eq(cnt(3) + ',' + cnt(4) + ',' + cnt(5), '90,90,900', 'palindromes'); }
+    // exponential growth / decay
+    near(80 / 2 ** (9 / 3), 10, 'half-life 80 g'); near(2 ** (20 / 5), 16, 'doubling 20 years');
+    ok(Math.abs(Math.log(3) / Math.log(1.05) - 22.5) < 0.05, 'cheat-num', 'tripling at 5% takes about 22.5 years'); near(1.05 ** (Math.log(3) / Math.log(1.05)), 3, 'growth factor 3 after t = ln3/ln1.05'); near(1000 * 1.08 ** 3, 1259.712, 'compound 1000 at 8% for 3 years');
+    ok(Math.abs(Math.LN2 - 0.693) < 0.001, 'cheat-num', 'ln 2 is about 0.693');
+    // 25% more => 20% less
+    near(1 / 1.25, 0.8, '25% more is 20% less');
+    // linear programming example: max 3x + 2y, x + y <= 4, x <= 3, x, y >= 0
+    { let best = -1, bestAt = ''; const vs = [[0, 0], [3, 0], [3, 1], [0, 4]]; const vals = vs.map(([x, y]) => 3 * x + 2 * y); eq(vals.join(','), '0,9,11,8', 'LP vertex values'); for (let x = 0; x <= 3; x += 0.25) for (let y = 0; y <= 4; y += 0.25) if (x + y <= 4) { const v = 3 * x + 2 * y; if (v > best) { best = v; bestAt = x + ',' + y; } } eq(best, 11, 'LP brute-force max'); eq(bestAt, '3,1', 'LP optimum at a vertex');
+      let lat = 0; for (let x = 1; x <= 5; x++) for (let y = 1; y <= 5; y++) if (x + y <= 5) lat++; eq(lat, 10, 'lattice points x,y>=1, x+y<=5'); }
+    // triangle radii and Stewart
+    { const A = heron(13, 14, 15), s = 21; near(A / s, 4, 'inradius 13-14-15'); near(13 * 14 * 15 / (4 * A), 65 / 8, 'circumradius 13-14-15');
+      const B = [0, 0], C = [4, 0], Ap = [1, 3], D = [1, 0], m = 1, n = 3, a = 4, c2 = (Ap[0] - B[0]) ** 2 + (Ap[1] - B[1]) ** 2, b2 = (Ap[0] - C[0]) ** 2 + (Ap[1] - C[1]) ** 2, d2 = (Ap[0] - D[0]) ** 2 + (Ap[1] - D[1]) ** 2;
+      near(b2 * m + c2 * n, a * (d2 + m * n), 'Stewart theorem (b^2 m + c^2 n = a(d^2 + mn))'); }
+    // grouped data mean, hemisphere
+    near((2 * 5 + 5 * 15 + 3 * 25) / 10, 16, 'grouped mean'); near(0.5 * (4 / 3) * Math.PI, 2 * Math.PI / 3, 'hemisphere volume 2pi r^3/3 (r = 1)'); near(0.5 * 4 * Math.PI + Math.PI, 3 * Math.PI, 'hemisphere total area with base 3pi r^2 (r = 1)');
+    // false "obvious" statements for select-all questions
+    ok(Math.sqrt(3 * 3 + 4 * 4) !== 3 + 4, 'cheat-num', 'sqrt(a^2+b^2) != a+b'); ok(Math.log(2 + 3) !== Math.log(2) + Math.log(3), 'cheat-num', 'log(a+b) != log a + log b'); near(Math.log(2 * 3), Math.log(2) + Math.log(3), 'log(ab)');
+    ok(Math.sin(2 * 1) !== 2 * Math.sin(1), 'cheat-num', 'sin 2x != 2 sin x'); near(Math.sin(2 * 1), 2 * Math.sin(1) * Math.cos(1), 'sin 2x = 2 sin x cos x'); ok(-2 > -3 && (-2) ** 2 < (-3) ** 2, 'cheat-num', 'a > b does not give a^2 > b^2: -2 > -3 but 4 < 9');
+    { const f = x => x * x + x; ok(f(-1) !== f(1) && f(-1) !== -f(1), 'cheat-num', 'x^2 + x is neither even nor odd (f(-1) = 0, f(1) = 2)'); }
+    eq(10 * (10 - 3) / 2, 35, '10-gon diagonals');
+    // cmmdc(8,9)=1, 2026 in Roman numerals, hemisphere vs sphere
+    { const g = (x, y) => y ? g(y, x % y) : x; eq(g(8, 9), 1, 'gcd(8,9)'); eq(2000 + 20 + 6, 2026, 'MMXXVI'); }
+    // birthday formula wording (P(all different) = 365*364*...*(365-n+1)/365^n)
+    { let pd = 1; for (let i = 0; i < 23; i++) pd *= (365 - i) / 365; ok(1 - pd > 0.5 && pd > 0.49, 'cheat-num', 'birthday 23: P(at least two) > 0.5'); }
+    // two children: P(both girls | at least one girl) = 1/3
+    { const cases = ['GG', 'GB', 'BG', 'BB'].filter(c => c.includes('G')); near(cases.filter(c => c === 'GG').length / cases.length, 1 / 3, 'two children'); }
+    // Monty Hall by simulation of all 3 equally likely car positions with the player always choosing door 0
+    { let stay = 0, swap = 0; for (let car = 0; car < 3; car++) { if (car === 0) stay++; else swap++; } near(stay / 3, 1 / 3, 'Monty Hall stay'); near(swap / 3, 2 / 3, 'Monty Hall swap'); }
+  }
   { // geometry examples
     near(Math.abs(25) / Math.hypot(3, 4), 5, 'tangent line distance'); near(Math.hypot(6, 8), 10, 'rectangle diagonal'); near(Math.hypot(3, 4, 12), 13, 'box diagonal'); near(Math.sqrt(5 * 5 + 12 * 12), 13, '5-12-13');
     near(5 * 12 / 13, 60 / 13, 'altitude'); near((5 + 12 - 13) / 2, 2, 'inradius'); near(Math.sqrt(16 * 3), 4 * r3, 'cube diagonal 4');

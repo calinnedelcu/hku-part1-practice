@@ -80,6 +80,17 @@
       `Media mediilor nu e media totală (ponderi).`,
       `Varianța nu se schimbă la x + b, dar se înmulțește cu a² la ax.`,
     ]],
+    ['h', `Afirmații „aproape adevărate” (pentru „select all that apply”)`],
+    ['ul', [
+      `La „select all that apply”: verifică FIECARE afirmație separat, cu un exemplu numeric sau un contraexemplu. Pot fi corecte una, mai multe, toate sau niciuna.`,
+      `Fals: √(a² + b²) = a + b;  √(a + b) = √a + √b;  (a + b)² = a² + b²;  1/(a + b) = 1/a + 1/b;  log(a + b) = log a + log b.  Corect: log(ab) = log a + log b;  √(ab) = √a·√b (a, b ≥ 0).`,
+      `Fals: sin 2x = 2 sin x;  sin²x = sin x²;  cos 2x = 2 cos x.  Corect: sin 2x = 2 sin x cos x;  cos 2x = 2cos²x − 1.`,
+      `a > b nu implică a² > b² (−2 > −3, dar 4 < 9).  x² > 4 înseamnă x > 2 SAU x < −2.  x² = 4 ⇒ x = ±2.  x² = x ⇒ x = 0 sau x = 1.`,
+      `Funcții: x² + x nu e nici pară, nici impară;  x³ − x e impară și nu e crescătoare;  x² + 1 e pară;  |x| e pară și nu e crescătoare pe ℝ;  tan x și sin x sunt impare;  2ˣ crește peste tot și nu e nici pară, nici impară;  x³ și x³ + x sunt crescătoare pe ℝ.`,
+      `Numere: 0 e par;  1 nu e prim;  2 e singurul prim par;  0 nu e nici pozitiv, nici negativ;  cmmdc(8, 9) = 1, dar nici 8, nici 9 nu sunt numere prime (sunt „prime între ele”).`,
+      `Geometrie: pătratul e și romb, și dreptunghi (romb ≠ pătrat);  diagonalele rombului sunt perpendiculare, nu egale;  diagonalele dreptunghiului sunt egale, nu perpendiculare;  trapezul nu e paralelogram.  Un poligon convex cu n laturi are n(n − 3)/2 diagonale (10 laturi: 35).`,
+      `Unghiurile 40°, 60°, 80° pot fi ale unui triunghi (suma 180°); 50°, 60°, 80° nu (190°).`,
+    ]],
     ['h', `Logică și probleme cu text`],
     ['ul', [
       `Viteza medie ≠ media vitezelor.`,
@@ -145,10 +156,10 @@
       [`7ᵏ`, ...range(0, 6).map(k => String(7 ** k)), `—`, `—`],
     ]],
     ['h', `Numere prime`],
-    ['p', primes(30).join(', ') + '  (primii 30; următorii: ' + primes(40).slice(30).join(', ') + ')'],
+    ['p', 'Până la 100 (25 de numere): ' + primes(25).join(', ') + '.  Între 100 și 400 (încă 53): ' + primes(78).slice(25).join(', ') + '.'],
     ['ul', [
-      `Numere compuse deseori confundate cu prime: 51 = 3·17, 57 = 3·19, 91 = 7·13, 87 = 3·29, 119 = 7·17, 133 = 7·19, 143 = 11·13, 161 = 7·23, 187 = 11·17, 209 = 11·19, 221 = 13·17.`,
-      `Test de primalitate: împarți cu primii ≤ √n (pentru n < 200: 2, 3, 5, 7, 11, 13).`,
+      `Numere compuse deseori confundate cu prime: 51 = 3·17, 57 = 3·19, 87 = 3·29, 91 = 7·13, 119 = 7·17, 133 = 7·19, 143 = 11·13, 161 = 7·23, 187 = 11·17, 203 = 7·29, 209 = 11·19, 221 = 13·17, 247 = 13·19, 253 = 11·23, 259 = 7·37, 289 = 17², 299 = 13·23, 301 = 7·43, 319 = 11·29, 323 = 17·19, 341 = 11·31, 343 = 7³, 361 = 19², 377 = 13·29, 391 = 17·23.`,
+      `Test de primalitate: împarți cu primii ≤ √n (pentru n < 200: 2, 3, 5, 7, 11, 13; pentru n < 400: și 17, 19).`,
     ]],
     ['h', `Factoriale`],
     ['tbl', [`n`, ...range(0, 10).map(String)], [

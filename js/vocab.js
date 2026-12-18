@@ -43,7 +43,7 @@
       'cube|cub', 'cuboid|paralelipiped dreptunghic', 'prism|prismă', 'pyramid|piramidă', 'cylinder|cilindru', 'cone|con', 'sphere|sferă', 'edge|muchie', 'face|față', 'space diagonal|diagonala spațială',
       'slant height|apotemă (înălțimea laterală)', 'intersection|intersecție', 'intersect|a se intersecta', 'point of tangency|punct de tangență', 'tangent to|tangent la', 'distance from a point to a line|distanța de la un punct la o dreaptă',
       'midpoint|mijloc', 'collinear|coliniare', 'vector|vector', 'dot product|produs scalar', 'coordinates|coordonate', 'origin|origine', 'quadrant|cadran', 'axis|axă', 'ellipse|elipsă', 'hyperbola|hiperbolă',
-      'focus|focar', 'centre|centru', 'equation of a line|ecuația unei drepte', 'Pythagorean theorem|teorema lui Pitagora', 'skew lines|drepte oarecare (necoplanare)', 'diagonal|diagonală'
+      'vertices|vârfuri (pluralul lui vertex)', 'frustum|trunchi (de con sau de piramidă)', 'hemisphere|emisferă', 'unit vector|versor (vector de lungime 1)', 'magnitude of a vector|lungimea (modulul) unui vector', 'clockwise|în sens orar', 'anticlockwise|în sens invers orar', 'focus|focar', 'centre|centru', 'equation of a line|ecuația unei drepte', 'Pythagorean theorem|teorema lui Pitagora', 'skew lines|drepte oarecare (necoplanare)', 'diagonal|diagonală'
     ],
     trig: [
       'sine|sinus', 'cosine|cosinus', 'tangent (trig)|tangentă (trigonometrică)', 'cotangent|cotangentă', 'angle of elevation|unghi de elevație', 'radian|radian', 'degree|grad (unghi)',
@@ -63,13 +63,13 @@
       'combination|combinare', 'arrangement|aranjare', 'factorial|factorial', 'binomial coefficient|coeficient binomial', 'choose|a alege', 'in a row|la rând', 'in a circle|în cerc',
       'committee|comisie', 'mean|medie', 'median (stat)|mediană', 'mode|modul (valoarea cea mai frecventă)', 'range|amplitudine (maxim − minim)', 'variance|varianță (dispersie)',
       'standard deviation|abatere standard', 'frequency|frecvență', 'data set|set de date', 'histogram|histogramă', 'quartile|cuartilă', 'outlier|valoare aberantă', 'population|populație',
-      'sample|eșantion', 'cumulative|cumulativ', 'weighted average|medie ponderată'
+      'sample|eșantion', 'cumulative|cumulativ', 'weighted average|medie ponderată', 'interquartile range (IQR)|abatere intercuartilă (Q3 − Q1)', 'arithmetic mean|medie aritmetică', 'geometric mean|medie geometrică', 'harmonic mean|medie armonică'
     ],
     ask: [
       'find|găsește, determină', 'determine|determină', 'calculate|calculează', 'prove|demonstrează', 'show that|arată că', 'verify|verifică', 'estimate|estimează', 'express in terms of|exprimă în funcție de',
       'in simplest form|în forma cea mai simplă', 'exact value|valoare exactă', 'give your answer to 2 decimal places|dă răspunsul cu 2 zecimale', 'in lowest terms|ireductibil (fracție)',
       'select all that apply|selectează toate variantele corecte', 'none of the above|niciuna dintre cele de mai sus', 'all of the above|toate cele de mai sus', 'which of the following|care dintre următoarele',
-      'must be true|trebuie să fie adevărat', 'could be true|ar putea fi adevărat', 'if and only if|dacă și numai dacă', 'there exist|există', 'for all|pentru orice', 'at least one|cel puțin unul',
+      'must be true|trebuie să fie adevărat', 'could be true|ar putea fi adevărat', 'if and only if|dacă și numai dacă', 'there exist|există', 'for all|pentru orice', 'at least one|cel puțin unul', 'strictly|strict (fără egal)', 'not less than|nu mai mic decât (≥)', 'either … or|fie … fie', 'neither … nor|nici … nici', 'hence|deci, de aici', 'deduce|deduce', 'it follows that|rezultă că',
       'exactly one|exact unul', 'respectively|respectiv', 'otherwise|altfel', 'given that|știind că', 'such that|astfel încât', 'is equal to|este egal cu', 'is proportional to|este proporțional cu',
       'increases by|crește cu', 'decreases by|scade cu', 'twice as many|de două ori mai mulți', 'half of|jumătate din', 'per cent|la sută', 'per hour|pe oră', 'on average|în medie',
       'the same path|același drum', 'round trip|dus-întors', 'work together|lucrează împreună', 'meets|se întâlnește', 'mixture|amestec', 'tank|rezervor', 'leak|scurgere', 'gear|roată dințată',
