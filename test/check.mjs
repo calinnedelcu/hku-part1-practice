@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { lint as lintTheory, SECTIONS as THEORY_SECTIONS } from './theory-lint.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -228,6 +229,19 @@ if (H.VOCAB) {
   for (const w of ['asymptote', 'quadratic', 'permutation', 'polygon', 'interior angle', 'median', 'variance', 'tangent', 'reciprocal', 'quotient', 'integer', 'prime', 'congruent', 'similar', 'perpendicular', 'intersection'])
     ok(H.VOCAB.some(v => v.en.toLowerCase() === w), 'vocab', 'missing required term ' + w);
 } else fail('vocab', 'HKU.VOCAB missing');
+
+// ---------------------------------------------------------------- theory quiz bank
+if (H.THEORY && H.THEORY.length) {
+  const r = lintTheory(H.THEORY, 'theory');
+  console.log('Theory quiz: ' + r.count + ' questions — ' + Object.entries(r.bySec).map(([k, v]) => k + ' ' + v).join(' · '));
+  r.errors.forEach(e => fail('theory', e)); r.warns.forEach(w => console.log('  WARN ' + w));
+  const ids = new Set((H.CHEAT || []).map(x => x.id));
+  for (const k of Object.keys(r.bySec)) ok(ids.has(k), 'theory', 'questions for unknown cheat-sheet section ' + k);
+  if (r.count >= 300) {
+    for (const k of THEORY_SECTIONS) ok((r.bySec[k] || 0) >= 10, 'theory', 'section ' + k + ' has only ' + (r.bySec[k] || 0) + ' questions (expected at least 10)');
+    ok(r.count >= 450, 'theory', 'only ' + r.count + ' theory questions (expected at least 450)');
+  }
+} else console.log('Theory quiz: no questions loaded');
 
 // ---------------------------------------------------------------- cheat sheet
 console.log('Cheat sheet');

@@ -172,6 +172,12 @@
       h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => viewCheat({ back: viewHome }) }, 'Deschide cheat sheet-ul'),
         h('button', { class: 'btn', type: 'button', onclick: () => viewCheat({ open: 'top', back: viewHome, only: 'top' }) }, 'Doar foaia de 1 pagină'),
         h('button', { class: 'btn', type: 'button', onclick: () => viewCheat({ open: 'traps', back: viewHome, only: 'traps' }) }, 'Doar capcanele')));
+    const tList = theoryList(), tSt = tStats(loadProg());
+    const theoryCard = h('div', { class: 'card hl', style: 'margin-top:14px' },
+      h('h3', null, '6 · Teorie: quiz din cheat sheet ', h('span', { class: 'tag', text: tList.length ? tList.length + ' de întrebări · ' + tSt.pct + '% învățat' : 'indisponibil' })),
+      h('p', null, 'Doar teorie, ca să verifici că știi fișa: grile de calitate din toate secțiunile (formule, condiții, definiții, capcane, ce metodă aplici când), cu explicație. O întrebare iese din rotație după ' + GOAL + ' răspunsuri corecte date în sesiuni diferite, deci nu contează prima încercare. Vezi procentul învățat, pe total și pe secțiuni.'),
+      tList.length ? h('div', { class: 'tmain' }, pbar(tSt)) : null,
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', disabled: !tList.length, onclick: () => viewTheory({ back: viewHome }) }, tSt.pct || tSt.learning || tSt.redo || tSt.mastered ? 'Continuă quiz-ul de teorie' : 'Începe quiz-ul de teorie')));
     const notes = h('div', { class: 'note' }, h('b', null, 'De reținut'),
       h('ul', null,
         h('li', null, 'Conform relatărilor, ai voie cu un calculator fizic și hârtie de ciorne. Aici nu există calculator încorporat.'),
@@ -192,7 +198,7 @@
     }
     show(h('h1', { text: 'Part 1 · Mathematics & Reasoning' }),
       h('p', { class: 'lead', text: 'Practică offline pentru prima parte a testului HKU Aptitude. Întrebările sunt în engleză, interfața în română. Fiecare încercare e extrasă din banca de ' + g + ' generatoare parametrice + ' + f + ' întrebări fixe, deci seturile diferă.' }),
-      cards, cheatCard, notes, histBox, h('p', { class: 'foot' }, 'Totul rulează local în browser. Nimic nu se trimite nicăieri.'));
+      cards, cheatCard, theoryCard, notes, histBox, h('p', { class: 'foot' }, 'Totul rulează local în browser. Nimic nu se trimite nicăieri.'));
   }
 
   // ------------------------------------------------------------------ EXAM (simulation + sprint)
@@ -542,7 +548,9 @@
       const blocks = S.blocks.map(chBlock);
       const nUnits = blocks.reduce((a, B) => a + (B.head ? 0 : B.units.length), 0);
       const sum = h('summary', null, h('span', { class: 'ct-t', text: S.title }), h('span', { class: 'ct-n', text: nUnits + ' fișe' }));
-      const body = h('div', { class: 'cbody' }, S.sub ? h('p', { class: 'csub', text: S.sub }) : null, blocks.map(B => B.el));
+      const nQ = theoryList().filter(t => t.sec === S.id).length;
+      const body = h('div', { class: 'cbody' }, S.sub ? h('p', { class: 'csub', text: S.sub }) : null, blocks.map(B => B.el),
+        nQ ? h('div', { class: 'row noprint', style: 'margin-top:12px' }, h('button', { class: 'btn sm', type: 'button', onclick: () => startTheory({ secs: [S.id], size: 20, ordered: true, review: false, back: () => viewCheat({ open: S.id, back: opts.back }) }) }, 'Testează-te la această secțiune (' + nQ + ' întrebări)')) : null);
       const el = h('details', { class: 'cs', id: 'cs-' + S.id }, sum, body);
       el.open = CH.open.has(S.id) || !!opts.only;
       sum.addEventListener('click', () => { if (!CH.q) setTimeout(() => { if (el.open) CH.open.add(S.id); else CH.open.delete(S.id); }, 0); });
@@ -574,7 +582,7 @@
     const setAll = v => { inp.value = ''; filter(); secs.forEach(S => { S.el.open = v; if (v) CH.open.add(S.id); else CH.open.delete(S.id); }); };
     const tools = h('div', { class: 'ctool' }, h('div', { class: 'row' }, inp,
       h('button', { class: 'btn sm', type: 'button', onclick: () => setAll(true) }, 'Deschide tot'), h('button', { class: 'btn sm', type: 'button', onclick: () => setAll(false) }, 'Închide tot'),
-      h('button', { class: 'btn sm', type: 'button', onclick: () => window.print() }, 'Tipărește'), opts.back ? h('button', { class: 'btn sm', type: 'button', onclick: opts.back }, '‹ Înapoi') : null, status));
+      h('button', { class: 'btn sm', type: 'button', onclick: () => window.print() }, 'Tipărește'), theoryList().length ? h('button', { class: 'btn sm', type: 'button', onclick: () => viewTheory({ back: () => viewCheat(opts) }) }, 'Quiz teorie') : null, opts.back ? h('button', { class: 'btn sm', type: 'button', onclick: opts.back }, '‹ Înapoi') : null, status));
     show(h('h1', { text: opts.only ? 'Cheat sheet · ' + (SHORT[opts.only] || '') : 'Cheat sheet · Part 1' }),
       h('p', { class: 'lead', text: 'Matematică și raționament, nivel de liceu, în ordinea utilității. Formulele sunt scrise ca în enunțurile în engleză. Cu căutare (merge și cu „sqrt”, „pi”, „^2”), tipărire și deschidere direct la tema ta.' }),
       opts.only ? h('div', { class: 'row', style: 'margin-bottom:10px' }, h('button', { class: 'btn', type: 'button', onclick: () => viewCheat({ back: opts.back }) }, 'Arată tot cheat sheet-ul')) : null,
@@ -585,6 +593,174 @@
   }
   window.addEventListener('beforeprint', () => { if (CH.secs) CH.secs.forEach(S => { S.was = S.el.open; if (!S.el.hidden) S.el.open = true; }); });
   window.addEventListener('afterprint', () => { if (CH.secs) CH.secs.forEach(S => { if (S.was !== undefined) S.el.open = S.was; }); });
+
+  // ------------------------------------------------------------------ THEORY QUIZ (what the cheat sheet says; mastery by repetition)
+  // A question is retired after GOAL correct answers in a row, each in a different session; a wrong answer sends it back to 0.
+  const GOAL = 3, TKEY = 'hku_p1_theory';
+  const TSEL = { sel: null, size: 20, ordered: false, review: false };
+  const hashStr = s => { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); };
+  let TQL = null;
+  const theoryList = () => TQL || (TQL = (H.THEORY || []).map(t => ({ id: t.sec + ':' + hashStr(t.q), sec: t.sec, q: t.q, opts: t.opts, multi: Array.isArray(t.ans), correct: Array.isArray(t.ans) ? t.ans.slice() : [t.ans], why: t.why })));
+  const theorySecs = () => H.CHEAT.map(s => s.id).filter(id => theoryList().some(q => q.sec === id));
+  const loadProg = () => { const p = store.get(TKEY, null); return p && p.q ? p : { q: {}, n: 0 }; };
+  const saveProg = p => store.set(TKEY, p);
+  const rec = (P, id) => P.q[id] || null;
+  function tStats(P, secs) {
+    const o = { n: 0, mastered: 0, learning: 0, redo: 0, fresh: 0, pts: 0 };
+    theoryList().forEach(q => {
+      if (secs && !secs.includes(q.sec)) return;
+      const r = rec(P, q.id); o.n++;
+      if (!r) o.fresh++; else if (r.s >= GOAL) o.mastered++; else if (r.s > 0) o.learning++; else o.redo++;
+      o.pts += r ? Math.min(r.s, GOAL) : 0;
+    });
+    o.pct = o.n ? Math.floor(100 * o.pts / (GOAL * o.n)) : 0;
+    return o;
+  }
+  const pbar = st => h('div', { class: 'pbar', role: 'img', 'aria-label': st.pct + '% învățat', title: st.mastered + ' stăpânite · ' + st.learning + ' în învățare · ' + st.redo + ' de reluat · ' + st.fresh + ' noi' },
+    h('i', { class: 'm', style: 'width:' + (st.n ? 100 * st.mastered / st.n : 0) + '%' }), h('i', { class: 'l', style: 'width:' + (st.n ? 100 * st.learning / st.n : 0) + '%' }), h('i', { class: 'r', style: 'width:' + (st.n ? 100 * st.redo / st.n : 0) + '%' }));
+
+  function pickTheory(P, cfg) {
+    const rng = H.makeRng(H.newSeed()), sh = a => rng.shuffle(a);
+    const order = new Map(theoryList().map((q, i) => [q.id, i]));
+    const S = q => { const r = rec(P, q.id); return r ? r.s : -1; };
+    let list = theoryList().filter(q => cfg.secs.includes(q.sec));
+    if (cfg.redoOnly) list = list.filter(q => S(q) === 0); else if (!cfg.review) list = list.filter(q => S(q) < GOAL);
+    const review = sh(list.filter(q => S(q) === 0)).concat(sh(list.filter(q => S(q) > 0 && S(q) < GOAL)));
+    const fresh = list.filter(q => S(q) < 0), done = sh(list.filter(q => S(q) >= GOAL));
+    const pick = [], seen = new Set();
+    const take = (arr, n) => { for (const q of arr) { if (pick.length >= n) break; if (!seen.has(q.id)) { seen.add(q.id); pick.push(q); } } };
+    take(review, Math.ceil(cfg.size * 0.6));
+    take(cfg.ordered ? fresh : sh(fresh), cfg.size);
+    take(review, cfg.size);
+    take(done, cfg.size);
+    return cfg.ordered ? pick.sort((a, b) => order.get(a.id) - order.get(b.id)) : sh(pick);
+  }
+  function tItem(S, q, retry) {
+    const perm = S.rng.shuffle(q.opts.map((_, i) => i));
+    return { q, retry: !!retry, perm, dq: { options: perm.map(i => q.opts[i]), correct: q.correct.map(c => perm.indexOf(c)).sort((a, b) => a - b), multi: q.multi }, sel: [], done: false, ok: null };
+  }
+  function startTheory(cfg) {
+    const P = loadProg(), qs = pickTheory(P, cfg);
+    if (!qs.length) { modal('Nimic de exersat aici', cfg.redoOnly ? 'Nu ai nicio întrebare „de reluat” în secțiunile alese.' : 'Ai stăpânit toate întrebările din secțiunile alese. Bifează „recapitulare” ca să le primești din nou.', [{ label: 'OK', value: true, primary: true }]); return; }
+    const S = { cfg, rng: H.makeRng(H.newSeed()), items: [], i: 0, answered: 0, correct: 0, newMastered: 0, wrong: [], before: tStats(P).pct };
+    S.items = qs.map(q => tItem(S, q, false));
+    viewTheoryRun(S);
+  }
+
+  function viewTheory(opts) {
+    opts = opts || {};
+    KEYS = {}; stopTick(); setTop({ meta: 'Teorie · quiz' });
+    const back = opts.back || viewHome;
+    if (!theoryList().length) { show(h('h1', { text: 'Teorie · cheat sheet quiz' }), h('p', { class: 'lead', text: 'Banca de întrebări nu s-a încărcat.' }), h('button', { class: 'btn', type: 'button', onclick: back }, '‹ Înapoi')); return; }
+    const P = loadProg(), all = tStats(P), secs = theorySecs();
+    if (!TSEL.sel) TSEL.sel = new Set(secs);
+    const sizeSel = h('select', { 'aria-label': 'Întrebări într-o sesiune', onchange: e => { TSEL.size = parseInt(e.target.value, 10); } }, [10, 20, 30, 50].map(n => h('option', { value: n }, n + ' întrebări')));
+    sizeSel.value = String(TSEL.size);
+    const ordChk = h('input', { type: 'checkbox', onchange: e => { TSEL.ordered = e.target.checked; } }); ordChk.checked = TSEL.ordered;
+    const revChk = h('input', { type: 'checkbox', onchange: e => { TSEL.review = e.target.checked; refresh(); } }); revChk.checked = TSEL.review;
+    const go = h('button', { class: 'btn primary', type: 'button' });
+    const redoBtn = h('button', { class: 'btn', type: 'button' });
+    const cfg = extra => Object.assign({ secs: Array.from(TSEL.sel), size: TSEL.size, ordered: TSEL.ordered, review: TSEL.review, back }, extra || {});
+    go.onclick = () => startTheory(cfg());
+    redoBtn.onclick = () => startTheory(cfg({ redoOnly: true }));
+    function refresh() {
+      const sel = Array.from(TSEL.sel), st = tStats(P, sel);
+      const avail = TSEL.review ? st.n : st.n - st.mastered;
+      go.textContent = (all.mastered + all.learning + all.redo ? 'Continuă' : 'Începe') + ' · ' + Math.min(TSEL.size, avail) + ' întrebări';
+      go.disabled = !sel.length || avail === 0;
+      redoBtn.textContent = 'Doar cele de reluat (' + st.redo + ')'; redoBtn.disabled = !st.redo;
+      note.textContent = !sel.length ? 'Alege cel puțin o secțiune.' : avail === 0 ? 'Ai stăpânit tot din secțiunile alese. Bifează „recapitulare” ca să le primești din nou.' : '';
+    }
+    const note = h('div', { class: 'hint' });
+    const rows = secs.map(id => {
+      const st = tStats(P, [id]), box = h('input', { type: 'checkbox', 'aria-label': 'Include secțiunea', onchange: e => { if (e.target.checked) TSEL.sel.add(id); else TSEL.sel.delete(id); refresh(); } });
+      box.checked = TSEL.sel.has(id);
+      return h('tr', null, h('td', null, h('label', { class: 'tcheck' }, box, h('span', { text: SHORT[id] || id }))), h('td', { class: 'bc' }, pbar(st)), h('td', { class: 'tn', text: st.pct + '%' }), h('td', { class: 'tn', text: st.mastered + '/' + st.n }),
+        h('td', null, h('button', { class: 'btn sm', type: 'button', title: 'Deschide fișa', onclick: () => viewCheat({ open: id, back: () => viewTheory(opts) }) }, 'Fișa')));
+    });
+    const allBox = h('input', { type: 'checkbox', 'aria-label': 'Toate secțiunile', onchange: e => { TSEL.sel = e.target.checked ? new Set(secs) : new Set(); $('#tsecs').querySelectorAll('tbody input').forEach(b => { b.checked = e.target.checked; }); refresh(); } });
+    allBox.checked = TSEL.sel.size === secs.length;
+    const table = h('table', { class: 'table tsec', id: 'tsecs' }, h('thead', null, h('tr', null, h('th', null, h('label', { class: 'tcheck' }, allBox, h('span', { text: 'Secțiune' }))), h('th', { class: 'bc', text: 'Progres' }), h('th', { text: 'Învățat' }), h('th', { text: 'Stăpânite' }), h('th'))), h('tbody', null, rows));
+    const ESS = ['traps', 'quick', 'tables', 'read'].filter(id => secs.indexOf(id) >= 0);
+    const setSel = ids => { TSEL.sel = new Set(ids); const tb = $('#tsecs').querySelectorAll('tbody tr'); secs.forEach((id, i) => { tb[i].querySelector('input').checked = TSEL.sel.has(id); }); allBox.checked = TSEL.sel.size === secs.length; refresh(); };
+    const essN = tStats(P, ESS).n;
+    const presets = h('div', { class: 'row', style: 'margin:6px 0 10px' }, h('button', { class: 'btn sm', type: 'button', onclick: () => setSel(ESS), title: 'Capcane, formule rapide, tabele, formulări în engleză' }, 'Esențial rapid (' + essN + ')'), h('button', { class: 'btn sm', type: 'button', onclick: () => setSel(secs) }, 'Toate secțiunile'));
+    const reset = async () => { if (await modal('Ștergi progresul la teorie?', 'Toate întrebările revin la „noi”. Nu se poate anula.', [{ label: 'Anulează', value: false }, { label: 'Șterge progresul', value: true, danger: true }])) { saveProg({ q: {}, n: 0 }); viewTheory(opts); } };
+    show(h('h1', { text: 'Teorie · cheat sheet quiz' }),
+      h('p', { class: 'lead', text: 'Doar teorie, fără calcule lungi: formule, condiții, definiții, capcane, ce metodă aplici când. Fiecare întrebare iese din rotație după ' + GOAL + ' răspunsuri corecte la rând, date în sesiuni diferite; o greșeală o readuce la început. Contează a treia reușită, nu prima.' }),
+      h('div', { class: 'card hl tbig' }, h('div', { class: 'tpct' }, h('b', { text: all.pct + '%' }), h('span', { text: 'învățat' })),
+        h('div', { class: 'tmain' }, pbar(all), h('div', { class: 'hint', style: 'margin-top:6px', text: all.mastered + ' stăpânite · ' + all.learning + ' în învățare · ' + all.redo + ' de reluat · ' + all.fresh + ' noi, din ' + all.n + ' de întrebări' }),
+          h('div', { class: 'legend' }, h('span', { class: 'm' }, 'stăpânite'), h('span', { class: 'l' }, 'în învățare (1–' + (GOAL - 1) + ' corecte)'), h('span', { class: 'r' }, 'de reluat (ultima greșită)')))),
+      h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', { text: 'Pornește o sesiune' }),
+        h('div', { class: 'row' }, h('label', null, 'Mărime ', sizeSel), h('label', null, ordChk, 'în ordinea fișei (altfel amestecat)'), h('label', null, revChk, 'recapitulare (include și cele stăpânite)')),
+        h('div', { class: 'row' }, go, redoBtn, h('span', { class: 'sp', style: 'flex:1' }), h('button', { class: 'btn', type: 'button', onclick: back }, '‹ Înapoi')), note),
+      h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', { text: 'Pe secțiuni' }), h('p', { text: 'Bifează secțiunile din care vrei întrebări. „Fișa” deschide partea corespunzătoare din cheat sheet. „Esențial rapid” = capcane, formule rapide, tabele și formulări în engleză, adică partea cea mai compactă.' }), presets, table),
+      h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'btn sm danger', type: 'button', onclick: reset }, 'Șterge progresul la teorie')),
+      h('p', { class: 'foot' }, 'Progresul se păstrează doar în acest browser.'));
+    refresh();
+  }
+
+  function viewTheoryRun(S) {
+    stopTick(); KEYS = {}; setTop({ meta: 'Teorie · sesiune', noCheat: true });
+    if (S.i >= S.items.length) return viewTheoryDone(S);
+    const it = S.items[S.i], q = it.q, last = S.i === S.items.length - 1;
+    function answer() {
+      if (it.done || !it.sel.length) return;
+      const ok = it.sel.length === it.dq.correct.length && it.sel.every(v => it.dq.correct.includes(v));
+      it.done = true; it.ok = ok;
+      if (!it.retry) {
+        const P = loadProg(), r = P.q[q.id] || (P.q[q.id] = { s: 0, c: 0, w: 0, t: 0 });
+        it.was = r.s; r.t = Date.now();
+        if (ok) { r.s = Math.min(r.s + 1, 9); r.c++; if (it.was < GOAL && r.s >= GOAL) S.newMastered++; } else { r.s = 0; r.w++; }
+        it.now = r.s; S.answered++;
+        if (ok) S.correct++; else { S.wrong.push(it); S.items.splice(Math.min(S.items.length, S.i + 4), 0, tItem(S, q, true)); }
+        saveProg(P);
+      }
+      viewTheoryRun(S);
+    }
+    const next = () => { S.i++; viewTheoryRun(S); };
+    const checkBtn = h('button', { class: 'btn primary', type: 'button', onclick: answer }, 'Verifică (V)');
+    const sync = () => { checkBtn.disabled = !it.sel.length; };
+    const wrap = mcView(it.dq, it.sel, { reveal: it.done, locked: it.done, onChange: () => { if (!it.dq.multi) answer(); else sync(); } });
+    let fb = null;
+    if (it.done) {
+      const stat = it.retry ? (it.ok ? 'Corect. Recapitulare: nu se numără în progres.' : 'Greșit din nou. Recapitulare: nu se numără în progres.')
+        : it.ok ? (it.now >= GOAL ? (it.was >= GOAL ? 'Recapitulare reușită.' : 'Stăpânită: iese din rotație.') : 'Corect de ' + it.now + ' / ' + GOAL + ' ori. Mai trebuie ' + (GOAL - it.now) + ' în sesiuni viitoare.')
+          : 'Greșit: revine la 0 și o mai primești o dată în această sesiune.';
+      fb = h('div', { class: 'fb ' + (it.ok ? 'ok' : 'no') }, h('b', { text: it.ok ? 'Corect ✓' : 'Greșit ✗' }), h('div', { class: 'hint', text: stat }), h('div', { class: 'why', text: q.why }));
+    }
+    const tags = [h('span', { class: 'tag', text: SHORT[q.sec] || q.sec }), h('span', { class: 'tag', text: q.multi ? 'mai multe răspunsuri' : 'un singur răspuns' }), it.retry ? h('span', { class: 'tag real', text: 'recapitulare' }) : null];
+    const bar = h('div', { class: 'bar' },
+      h('button', { class: 'btn sm', type: 'button', onclick: async () => { if (!S.answered || await modal('Termini sesiunea?', 'Progresul de până acum e salvat.', [{ label: 'Continui', value: false }, { label: 'Termină', value: true, primary: true }])) viewTheoryDone(S); } }, 'Termină'),
+      it.done ? h('button', { class: 'btn sm', type: 'button', onclick: () => viewCheat({ open: q.sec, back: () => viewTheoryRun(S) }) }, 'Fișa: ' + (SHORT[q.sec] || q.sec)) : null,
+      h('span', { class: 'sp' }),
+      it.done ? h('button', { class: 'btn primary', type: 'button', id: 'nextbtn', onclick: next }, last ? 'Vezi rezultatul' : 'Următoarea ›') : (it.dq.multi ? checkBtn : h('span', { class: 'hint', text: 'Alege un răspuns (A–' + LET[it.dq.options.length - 1] + ').' })));
+    show(h('div', { class: 'card' }, h('div', { class: 'qhead' }, h('span', null, 'Întrebarea ' + (S.i + 1) + ' / ' + S.items.length), h('span', { class: 'tags' }, tags), h('span', { text: S.correct + ' / ' + S.answered + ' corecte' })),
+      h('div', { class: 'pbar thin', role: 'img', 'aria-label': 'Progres în sesiune' }, h('i', { class: 'l', style: 'width:' + (100 * S.i / S.items.length) + '%' })),
+      h('div', { class: 'stem', text: q.q }), wrap, fb, bar));
+    if (!it.done && it.dq.multi) sync();
+    KEYS = {
+      letter: k => { if (!it.done) wrap.pick(k); },
+      check: () => { if (!it.done && it.dq.multi) answer(); },
+      enter: () => { if (it.done) next(); else if (it.dq.multi) answer(); }
+    };
+    const nb = $('#nextbtn'); if (nb) nb.focus();
+  }
+
+  function viewTheoryDone(S) {
+    KEYS = {}; stopTick(); setTop({ meta: 'Teorie · rezultat', noCheat: true });
+    const P = loadProg(), now = tStats(P);
+    const shown = (it) => it.q.correct.map(c => it.q.opts[c]).join('  ·  ');
+    show(h('h1', { text: 'Sesiune terminată' }),
+      h('div', { class: 'card hl tbig' }, h('div', { class: 'tpct' }, h('b', { text: S.answered ? pct(S.correct, S.answered) + '%' : '—' }), h('span', { text: 'corecte' })),
+        h('div', { class: 'tmain' }, h('p', { style: 'margin:0 0 6px', text: S.answered ? S.correct + ' din ' + S.answered + ' corecte la prima încercare.' : 'Nicio întrebare răspunsă.' }),
+          S.newMastered ? h('p', { style: 'margin:0 0 6px', text: '★ ' + S.newMastered + (S.newMastered === 1 ? ' întrebare stăpânită acum' : ' întrebări stăpânite acum') + ' (ies din rotație).' }) : null,
+          h('p', { style: 'margin:0 0 6px', text: 'Progres total la teorie: ' + S.before + '% → ' + now.pct + '%' }), pbar(now),
+          h('div', { class: 'hint', style: 'margin-top:6px', text: now.mastered + ' stăpânite · ' + now.learning + ' în învățare · ' + now.redo + ' de reluat · ' + now.fresh + ' noi' }))),
+      S.wrong.length ? h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', { text: 'De reținut (greșite acum)' }),
+        S.wrong.map(it => h('div', { class: 'wr' }, h('div', { class: 'wq', text: it.q.q }), h('div', { class: 'wa' }, h('b', { text: 'Corect: ' }), shown(it)), h('div', { class: 'hint', text: it.q.why })))) : null,
+      h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startTheory(S.cfg) }, 'Altă sesiune'), h('button', { class: 'btn', type: 'button', onclick: () => viewTheory({ back: S.cfg.back }) }, 'Panoul de progres'), h('button', { class: 'btn', type: 'button', onclick: viewHome }, 'Acasă')));
+  }
 
   // ------------------------------------------------------------------ global keyboard + tab-leave detection
   document.addEventListener('keydown', e => {

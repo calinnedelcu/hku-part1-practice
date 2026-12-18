@@ -57,7 +57,7 @@
     ['ul', [
       `Vectori liberi: „perpendicular” nu cere să înceapă din origine.`,
       `Poligon: unghi interior vs exterior; n = 360°/exterior.`,
-      `Arie colorată: scazi, nu aduni.`,
+      `Arie colorată: de obicei arie mare minus arie decupată (nu aduni).`,
       `Din punct exterior se duc DOUĂ tangente.`,
       `Diagonala feței a√2, diagonala cubului a√3.`,
       `Raport de asemănare k: arii k², volume k³.`,
@@ -88,7 +88,7 @@
       `a > b nu implică a² > b² (−2 > −3, dar 4 < 9).  x² > 4 înseamnă x > 2 SAU x < −2.  x² = 4 ⇒ x = ±2.  x² = x ⇒ x = 0 sau x = 1.`,
       `Funcții: x² + x nu e nici pară, nici impară;  x³ − x e impară și nu e crescătoare;  x² + 1 e pară;  |x| e pară și nu e crescătoare pe ℝ;  tan x și sin x sunt impare;  2ˣ crește peste tot și nu e nici pară, nici impară;  x³ și x³ + x sunt crescătoare pe ℝ.`,
       `Numere: 0 e par;  1 nu e prim;  2 e singurul prim par;  0 nu e nici pozitiv, nici negativ;  cmmdc(8, 9) = 1, dar nici 8, nici 9 nu sunt numere prime (sunt „prime între ele”).`,
-      `Geometrie: pătratul e și romb, și dreptunghi (romb ≠ pătrat);  diagonalele rombului sunt perpendiculare, nu egale;  diagonalele dreptunghiului sunt egale, nu perpendiculare;  trapezul nu e paralelogram.  Un poligon convex cu n laturi are n(n − 3)/2 diagonale (10 laturi: 35).`,
+      `Geometrie: pătratul e și romb, și dreptunghi (romb ≠ pătrat);  diagonalele rombului sunt perpendiculare, nu egale;  diagonalele dreptunghiului sunt egale, nu perpendiculare;  un trapez oarecare nu e paralelogram (are garantată o singură pereche de laturi paralele).  Un poligon convex cu n laturi are n(n − 3)/2 diagonale (10 laturi: 35).`,
       `Unghiurile 40°, 60°, 80° pot fi ale unui triunghi (suma 180°); 50°, 60°, 80° nu (190°).`,
     ]],
     ['h', `Logică și probleme cu text`],
