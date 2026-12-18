@@ -65,6 +65,7 @@
     if (opts.mid) top.append(opts.mid);
     top.append(h('span', { class: 'sp' }));
     (opts.right || []).forEach(x => top.append(x));
+    if (!opts.noCheat && !(EX && !EX.done)) top.append(h('button', { class: 'btn sm', type: 'button', title: 'Formule, trucuri, capcane', onclick: () => viewCheat({ back: viewHome }) }, 'Cheat sheet'));
     top.append(h('button', { class: 'btn sm', type: 'button', title: 'Mod luminos / întunecat', onclick: () => { theme = theme === 'dark' ? 'light' : 'dark'; store.set('hku_theme', theme); applyTheme(theme); } }, '◐ Temă'));
   }
   function show(...nodes) { main.textContent = ''; main.append(...nodes.flat(Infinity).filter(n => n !== null && n !== undefined && n !== false)); window.scrollTo(0, 0); }
@@ -164,6 +165,13 @@
         h('p', null, h('b', null, H.VOCAB.length), ' de termeni engleză → română (și invers): cartonașe și test rapid, pe categorii.'),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => viewVocab() }, 'Deschide vocabularul'))));
 
+    const chCount = cheatCount();
+    const cheatCard = h('div', { class: 'card hl', style: 'margin-top:14px' },
+      h('h3', null, '5 · Cheat sheet pentru Part 1 ', h('span', { class: 'tag', text: H.CHEAT.length + ' secțiuni · ' + chCount + ' de fișe' })),
+      h('p', null, 'Tot ce trebuie să știi pentru Part 1: foaia de 1 pagină, strategie și timp, cum se citește un enunț (engleză → matematică), algebră, funcții, derivate, inegalități, șiruri, trigonometrie (cu cercul trigonometric), geometrie analitică, plană și în spațiu, complexe, combinatorică, probabilități, statistică, logică / IQ, capcane, tabele de referință și lista de verificare finală. Căutare, tipărire și deschidere direct la tema ta.'),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => viewCheat({ back: viewHome }) }, 'Deschide cheat sheet-ul'),
+        h('button', { class: 'btn', type: 'button', onclick: () => viewCheat({ open: 'top', back: viewHome, only: 'top' }) }, 'Doar foaia de 1 pagină'),
+        h('button', { class: 'btn', type: 'button', onclick: () => viewCheat({ open: 'traps', back: viewHome, only: 'traps' }) }, 'Doar capcanele')));
     const notes = h('div', { class: 'note' }, h('b', null, 'De reținut'),
       h('ul', null,
         h('li', null, 'Conform relatărilor, ai voie cu un calculator fizic și hârtie de ciorne. Aici nu există calculator încorporat.'),
@@ -184,7 +192,7 @@
     }
     show(h('h1', { text: 'Part 1 · Mathematics & Reasoning' }),
       h('p', { class: 'lead', text: 'Practică offline pentru prima parte a testului HKU Aptitude. Întrebările sunt în engleză, interfața în română. Fiecare încercare e extrasă din banca de ' + g + ' generatoare parametrice + ' + f + ' întrebări fixe, deci seturile diferă.' }),
-      cards, notes, histBox, h('p', { class: 'foot' }, 'Totul rulează local în browser. Nimic nu se trimite nicăieri.'));
+      cards, cheatCard, notes, histBox, h('p', { class: 'foot' }, 'Totul rulează local în browser. Nimic nu se trimite nicăieri.'));
   }
 
   // ------------------------------------------------------------------ EXAM (simulation + sprint)
@@ -326,7 +334,8 @@
     const topics = h('div', { class: 'card' }, h('h3', { text: 'Pe teme' }));
     Object.keys(R.per).sort((a, b) => (R.per[a].ok / R.per[a].n) - (R.per[b].ok / R.per[b].n)).forEach(t => {
       const p = R.per[t], v = pct(p.ok, p.n);
-      topics.append(h('div', { class: 'tbar' }, h('span', { text: H.topicRo(t) }), h('div', { class: 'trk' }, h('div', { class: 'fl' + (v < 40 ? ' low' : v < 75 ? ' mid' : ''), style: 'width:' + v + '%' })), h('span', { text: p.ok + '/' + p.n })));
+      const hasCh = H.CHEAT.some(s => s.id === t);
+      topics.append(h('div', { class: 'tbar' }, h('span', null, H.topicRo(t), hasCh ? h('button', { class: 'lnk', type: 'button', title: 'Deschide secțiunea din cheat sheet', onclick: () => viewCheat({ open: t, back: () => viewResults(R) }) }, 'fișă') : null), h('div', { class: 'trk' }, h('div', { class: 'fl' + (v < 40 ? ' low' : v < 75 ? ' mid' : ''), style: 'width:' + v + '%' })), h('span', { text: p.ok + '/' + p.n })));
     });
     const list = h('div', { id: 'revlist' });
     let onlyWrong = false;
@@ -379,8 +388,8 @@
       h('label', null, 'Dificultate ', h('select', { onchange: e => { P.diff = e.target.value; next(); } }, h('option', { value: 'all' }, 'toate'), h('option', { value: '1' }, '★ ușor'), h('option', { value: '2' }, '★★ mediu'), h('option', { value: '3' }, '★★★ greu (AMC)'))),
       h('label', null, 'Tip ', h('select', { onchange: e => { P.type = e.target.value; next(); } }, h('option', { value: 'all' }, 'oricare'), h('option', { value: 'mc' }, 'grilă'), h('option', { value: 'fill' }, 'completare'))),
       cats.length > 1 ? h('label', null, 'Categorie ', h('select', { onchange: e => { P.cat = e.target.value; next(); } }, h('option', { value: 'all' }, 'toate'), cats.map(c => h('option', { value: c }, catNames[c] || c)))) : null,
-      h('span', { class: 'sp' }), status, h('button', { class: 'btn sm', type: 'button', onclick: viewTopics }, '‹ Teme'));
-    setTop({ meta: H.topicRo(topic) });
+      h('span', { class: 'sp' }), status, H.CHEAT.some(s => s.id === topic) ? h('button', { class: 'btn sm', type: 'button', onclick: () => viewCheat({ open: topic, back: viewTopics }) }, 'Fișa temei') : null, h('button', { class: 'btn sm', type: 'button', onclick: viewTopics }, '‹ Teme'));
+    setTop({ meta: H.topicRo(topic), noCheat: true });
     show(controls, holder);
 
     function next() {
@@ -475,6 +484,107 @@
     show(h('h1', { text: 'Vocabular de matematică' }), tabs, body);
     const nb = $('#nextbtn'); if (nb) nb.focus();
   }
+
+  // ------------------------------------------------------------------ CHEAT SHEET
+  const CH = { open: new Set(['top']), q: '', secs: null };
+  const SHORT = { top: '1 pagină', plan: 'Strategie', map: 'X → Y', read: 'Enunțul', alg: 'Algebră', wp: 'Probleme cu text', func: 'Funcții', ineq: 'Inegalități', seq: 'Șiruri', trig: 'Trigonometrie', ageo: 'Geom. analitică', plane: 'Geom. plană', solid: 'Geom. în spațiu', cplx: 'Complexe', comb: 'Combinatorică', prob: 'Probabilități', stat: 'Statistică', logic: 'Logică / IQ', traps: 'Capcane', quick: 'Calcul mintal', tables: 'Tabele', final: 'Verificare finală' };
+  // so that a query typed on a plain keyboard finds the symbols used in the sheet
+  const NORM = { '√': 'sqrt', 'π': 'pi', '²': '^2', '³': '^3', '⁴': '^4', '⁵': '^5', '⁶': '^6', '⁷': '^7', '⁸': '^8', '⁹': '^9', '⁰': '^0', '¹': '^1', 'ⁿ': '^n', 'ᵏ': '^k', 'ₙ': '_n', 'ₖ': '_k', 'ₘ': '_m', '₀': '_0', '₁': '_1', '₂': '_2', '₃': '_3', '−': '-', '×': '*', '·': '*', '≤': '<=', '≥': '>=', '≠': '!=', '∞': 'inf', '±': '+-', 'θ': 'theta', 'α': 'alpha', 'β': 'beta', 'φ': 'phi', 'σ': 'sigma', 'μ': 'mu', 'ω': 'omega', 'Σ': 'sum', 'Δ': 'delta', '∫': 'int', '⇒': '=>', '⇔': '<=>', '→': '->', '°': 'deg', '∈': 'in', '∪': 'union', '∩': 'inter', '′': "'", '’': "'" };
+  const norm = s => String(s).replace(/[^\u0000-\u007f]/g, c => (c in NORM ? NORM[c] : c)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const sv = (tag, attrs, text) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
+
+  function cheatCount() {
+    let n = 0;
+    H.CHEAT.forEach(S => S.blocks.forEach(b => { if (b[0] === 'f' || b[0] === 'ul' || b[0] === 'trap' || b[0] === 'tip' || b[0] === 'ex') n += b[1].length; else if (b[0] === 'tbl') n += b[2].length; else if (b[0] === 'p') n++; }));
+    return n;
+  }
+
+  function unitCircleSvg() {
+    const U = H.UNIT_CIRCLE, C = 280, R = 150;
+    const svg = sv('svg', { viewBox: '0 0 560 560', class: 'uc', role: 'img', 'aria-label': 'Cercul trigonometric cu unghiurile remarcabile: grade, radiani și (cos, sin)' });
+    svg.append(sv('line', { x1: 24, y1: C, x2: 536, y2: C, class: 'ax' }), sv('line', { x1: C, y1: 24, x2: C, y2: 536, class: 'ax' }), sv('circle', { cx: C, cy: C, r: R, class: 'ring' }));
+    [['Q1: toate +', 1, -1], ['Q2: doar sin +', -1, -1], ['Q3: doar tan +', -1, 1], ['Q4: doar cos +', 1, 1]].forEach(q => {
+      svg.append(sv('text', { x: C + q[1] * 12, y: C + q[2] * 26, 'text-anchor': q[1] > 0 ? 'start' : 'end', class: 'q' }, q[0]));
+    });
+    U.deg.forEach((d, i) => {
+      const a = d * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      svg.append(sv('line', { x1: C, y1: C, x2: C + R * ca, y2: C - R * sa, class: 'rad' }), sv('circle', { cx: C + R * ca, cy: C - R * sa, r: 4, class: 'dot' }));
+      const lx = C + (R + 14) * ca, ly = C - (R + 14) * sa, anchor = ca > 0.2 ? 'start' : ca < -0.2 ? 'end' : 'middle';
+      const o1 = sa > 0.9 ? -18 : sa < -0.9 ? 14 : -2, o2 = sa > 0.9 ? -4 : sa < -0.9 ? 28 : 12;
+      svg.append(sv('text', { x: lx, y: ly + o1, 'text-anchor': anchor, class: 'lb' }, d + '° · ' + U.rad[i]), sv('text', { x: lx, y: ly + o2, 'text-anchor': anchor, class: 'lb lb2' }, '(' + U.cos[i] + ', ' + U.sin[i] + ')'));
+    });
+    return svg;
+  }
+
+  function chBlock(b) {
+    const kind = b[0], units = [];
+    const unit = (el, text) => { el._s = norm(text); units.push(el); return el; };
+    let el;
+    if (kind === 'h') el = unit(h('h4', { class: 'ch', text: b[1] }), b[1]);
+    else if (kind === 'p') el = unit(h('p', { class: 'cp', text: b[1] }), b[1]);
+    else if (kind === 'f') el = h('dl', { class: 'cf' }, b[1].map(r => unit(h('div', { class: 'cr' }, h('dt', { text: r[0] }), h('dd', { text: r[1] })), r[0] + ' ' + r[1])));
+    else if (kind === 'ul') el = h('ul', { class: 'cl' }, b[1].map(t => unit(h('li', { text: t }), t)));
+    else if (kind === 'trap' || kind === 'tip') el = h('div', { class: 'cbox ' + kind }, h('b', { text: kind === 'trap' ? 'Capcane' : 'De reținut' }), h('ul', null, b[1].map(t => unit(h('li', { text: t }), t))));
+    else if (kind === 'ex') el = h('div', { class: 'cbox ex' }, h('b', { text: 'Exemple' }), b[1].map(r => unit(h('div', { class: 'exr' }, h('span', { class: 'q', text: r[0] }), h('span', { class: 'ar', text: r[1] })), r[0] + ' ' + r[1])));
+    else if (kind === 'tbl') el = h('div', { class: 'tw' }, h('table', { class: 'ct' }, h('thead', null, h('tr', null, b[1].map(x => h('th', { text: x })))), h('tbody', null, b[2].map(r => unit(h('tr', null, r.map(c => h('td', { text: c }))), r.join(' '))))));
+    else if (kind === 'svg') { el = h('div', { class: 'ucw' }, unitCircleSvg()); el._s = norm('cercul trigonometric unit circle grade radiani cos sin cadrane'); units.push(el); }
+    else el = h('div');
+    return { el, units, head: kind === 'h' };
+  }
+
+  function viewCheat(opts) {
+    opts = opts || {};
+    KEYS = {}; stopTick(); setTop({ meta: 'Cheat sheet', noCheat: true });
+    if (opts.open) { if (!opts.only) CH.open.add(opts.open); CH.q = ''; }
+    const list = opts.only ? H.CHEAT.filter(s => s.id === opts.only) : H.CHEAT;
+    const secs = list.map(S => {
+      const blocks = S.blocks.map(chBlock);
+      const nUnits = blocks.reduce((a, B) => a + (B.head ? 0 : B.units.length), 0);
+      const sum = h('summary', null, h('span', { class: 'ct-t', text: S.title }), h('span', { class: 'ct-n', text: nUnits + ' fișe' }));
+      const body = h('div', { class: 'cbody' }, S.sub ? h('p', { class: 'csub', text: S.sub }) : null, blocks.map(B => B.el));
+      const el = h('details', { class: 'cs', id: 'cs-' + S.id }, sum, body);
+      el.open = CH.open.has(S.id) || !!opts.only;
+      sum.addEventListener('click', () => { if (!CH.q) setTimeout(() => { if (el.open) CH.open.add(S.id); else CH.open.delete(S.id); }, 0); });
+      return { id: S.id, el, blocks };
+    });
+    CH.secs = secs;
+    const status = h('span', { class: 'hint' });
+    const inp = h('input', { type: 'search', class: 'cq', placeholder: 'Caută: tangent, √, log, cos 2α, Vieta, ceas, dispersie…', 'aria-label': 'Caută în cheat sheet', autocomplete: 'off', spellcheck: 'false' });
+    inp.value = CH.q;
+    function filter() {
+      CH.q = inp.value;
+      const toks = norm(CH.q).split(' ').filter(Boolean); let total = 0, nsec = 0;
+      secs.forEach(S => {
+        let n = 0;
+        S.blocks.forEach(B => {
+          let vis = 0;
+          B.units.forEach(u => { const m = !toks.length || toks.every(t => u._s.includes(t)); u.hidden = !m; if (m) vis++; });
+          B.el.hidden = toks.length > 0 && !vis;
+          if (!B.head && toks.length) n += vis;
+        });
+        S.el.hidden = toks.length > 0 && n === 0;
+        if (toks.length) { S.el.open = n > 0; if (n > 0) nsec++; total += n; } else S.el.open = CH.open.has(S.id) || !!opts.only;
+      });
+      status.textContent = toks.length ? (total ? total + (total === 1 ? ' rezultat în ' : ' rezultate în ') + nsec + (nsec === 1 ? ' secțiune' : ' secțiuni') : 'Nimic găsit. Încearcă un singur cuvânt sau simbolul (de ex. sqrt, pi, log).') : '';
+    }
+    inp.addEventListener('input', filter);
+    const go = id => { const S = secs.find(x => x.id === id); if (!S) return; inp.value = ''; filter(); CH.open.add(id); S.el.open = true; S.el.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    const chips = h('div', { class: 'chips' }, list.map(S => h('button', { class: 'chip', type: 'button', onclick: () => go(S.id) }, SHORT[S.id] || S.title)));
+    const setAll = v => { inp.value = ''; filter(); secs.forEach(S => { S.el.open = v; if (v) CH.open.add(S.id); else CH.open.delete(S.id); }); };
+    const tools = h('div', { class: 'ctool' }, h('div', { class: 'row' }, inp,
+      h('button', { class: 'btn sm', type: 'button', onclick: () => setAll(true) }, 'Deschide tot'), h('button', { class: 'btn sm', type: 'button', onclick: () => setAll(false) }, 'Închide tot'),
+      h('button', { class: 'btn sm', type: 'button', onclick: () => window.print() }, 'Tipărește'), opts.back ? h('button', { class: 'btn sm', type: 'button', onclick: opts.back }, '‹ Înapoi') : null, status));
+    show(h('h1', { text: opts.only ? 'Cheat sheet · ' + (SHORT[opts.only] || '') : 'Cheat sheet · Part 1' }),
+      h('p', { class: 'lead', text: 'Matematică și raționament, nivel de liceu, în ordinea utilității. Formulele sunt scrise ca în enunțurile în engleză. Cu căutare (merge și cu „sqrt”, „pi”, „^2”), tipărire și deschidere direct la tema ta.' }),
+      opts.only ? h('div', { class: 'row', style: 'margin-bottom:10px' }, h('button', { class: 'btn', type: 'button', onclick: () => viewCheat({ back: opts.back }) }, 'Arată tot cheat sheet-ul')) : null,
+      tools, chips, secs.map(S => S.el),
+      h('p', { class: 'foot' }, 'Formulele acoperă nivelul de liceu și AMC 10. Nu le citi doar: verifică-le pe exerciții (simulare, sprint, teme).'));
+    filter();
+    if (opts.open) { const S = secs.find(x => x.id === opts.open); if (S) setTimeout(() => S.el.scrollIntoView({ block: 'start' }), 0); }
+  }
+  window.addEventListener('beforeprint', () => { if (CH.secs) CH.secs.forEach(S => { S.was = S.el.open; if (!S.el.hidden) S.el.open = true; }); });
+  window.addEventListener('afterprint', () => { if (CH.secs) CH.secs.forEach(S => { if (S.was !== undefined) S.el.open = S.was; }); });
 
   // ------------------------------------------------------------------ global keyboard + tab-leave detection
   document.addEventListener('keydown', e => {

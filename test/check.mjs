@@ -229,6 +229,126 @@ if (H.VOCAB) {
     ok(H.VOCAB.some(v => v.en.toLowerCase() === w), 'vocab', 'missing required term ' + w);
 } else fail('vocab', 'HKU.VOCAB missing');
 
+// ---------------------------------------------------------------- cheat sheet
+console.log('Cheat sheet');
+if (!Array.isArray(H.CHEAT) || !H.CHEAT.length) fail('cheat', 'HKU.CHEAT missing');
+else {
+  const kinds = new Set(['h', 'p', 'f', 'ul', 'trap', 'tip', 'ex', 'tbl', 'svg']);
+  const ids = new Set(); let units = 0;
+  const bad = /\^\{|_\{|\\frac|\\sqrt|\$\{|undefined|NaN|\[object|\bnull\b/;
+  for (const S of H.CHEAT) {
+    const w = 'cheat:' + S.id;
+    ok(S.id && S.title && Array.isArray(S.blocks) && S.blocks.length, w, 'incomplete section');
+    ok(!ids.has(S.id), w, 'duplicate id'); ids.add(S.id);
+    const chk = (t, allowEmpty) => { if (typeof t !== 'string' || (!allowEmpty && !t.trim())) fail(w, 'empty or non-string text'); else if (bad.test(t)) fail(w, 'suspicious text: ' + t.slice(0, 70)); };
+    chk(S.title); if (S.sub) chk(S.sub);
+    for (const b of S.blocks) {
+      ok(kinds.has(b[0]), w, 'unknown block kind ' + b[0]);
+      if (b[0] === 'h' || b[0] === 'p') chk(b[1]);
+      else if (b[0] === 'f') b[1].forEach(r => { ok(Array.isArray(r) && r.length === 2, w, 'bad formula row'); chk(r[0]); chk(r[1]); units++; });
+      else if (b[0] === 'ul' || b[0] === 'trap' || b[0] === 'tip') b[1].forEach(t => { chk(t); units++; });
+      else if (b[0] === 'ex') b[1].forEach(r => { ok(Array.isArray(r) && r.length === 2, w, 'bad example'); chk(r[0]); chk(r[1]); units++; });
+      else if (b[0] === 'tbl') { b[1].forEach(x => chk(x)); b[2].forEach(r => { ok(r.length === b[1].length, w, 'table row has ' + r.length + ' cells, header has ' + b[1].length + ' (' + r[0] + ')'); r.forEach(c => chk(c, true)); units++; }); }
+    }
+  }
+  for (const t of H.TOPICS) ok(ids.has(t.id), 'cheat', 'no cheat-sheet section for topic ' + t.id);
+  for (const id of ['top', 'plan', 'traps', 'tables', 'final']) ok(ids.has(id), 'cheat', 'missing section ' + id);
+  console.log('  ' + H.CHEAT.length + ' sections, ' + units + ' entries');
+
+  // unit circle drawing data
+  const U = H.UNIT_CIRCLE;
+  const num = t => Function('"use strict"; return (' + t.replace(/−/g, '-').replace(/√(\d+)/g, 'Math.sqrt($1)') + ')')();
+  const rad = t => Function('"use strict"; return (' + t.replace(/(\d)π/g, '$1*π').replace(/π/g, 'Math.PI') + ')')();
+  ok(U && U.deg.length === 16 && U.rad.length === 16 && U.cos.length === 16 && U.sin.length === 16, 'cheat-circle', 'bad unit-circle table');
+  U.deg.forEach((d, i) => {
+    const a = d * Math.PI / 180;
+    ok(Math.abs(num(U.cos[i]) - Math.cos(a)) < 1e-12, 'cheat-circle', 'cos ' + d + ' is ' + U.cos[i]);
+    ok(Math.abs(num(U.sin[i]) - Math.sin(a)) < 1e-12, 'cheat-circle', 'sin ' + d + ' is ' + U.sin[i]);
+    ok(Math.abs(rad(U.rad[i]) - a) < 1e-12, 'cheat-circle', 'rad ' + d + ' is ' + U.rad[i]);
+  });
+
+  // numeric spot-checks of facts quoted in the sheet
+  const near = (a, b, label) => ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), 'cheat-num', label + ': got ' + a + ', expected ' + b);
+  const eq = (a, b, label) => ok(a === b, 'cheat-num', label + ': got ' + a + ', expected ' + b);
+  const r2 = Math.sqrt(2), r3 = Math.sqrt(3), r5 = Math.sqrt(5), r6 = Math.sqrt(6), D = Math.PI / 180;
+  const sin = x => Math.sin(x * D), cos = x => Math.cos(x * D), tan = x => Math.tan(x * D);
+  near(sin(15), (r6 - r2) / 4, 'sin 15'); near(cos(15), (r6 + r2) / 4, 'cos 15'); near(tan(15), 2 - r3, 'tan 15'); near(tan(75), 2 + r3, 'tan 75');
+  near(sin(18), (r5 - 1) / 4, 'sin 18'); near(cos(36), (r5 + 1) / 4, 'cos 36'); near(tan(22.5), r2 - 1, 'tan 22.5');
+  near(sin(75), (r6 + r2) / 4, 'sin 75'); near(cos(75), (r6 - r2) / 4, 'cos 75');
+  { const x = 0.7; near(Math.sin(3 * x), 3 * Math.sin(x) - 4 * Math.sin(x) ** 3, 'sin 3x'); near(Math.cos(3 * x), 4 * Math.cos(x) ** 3 - 3 * Math.cos(x), 'cos 3x');
+    near(Math.tan(x / 2), Math.sin(x) / (1 + Math.cos(x)), 'tan x/2'); near(Math.sin(x) ** 4 + Math.cos(x) ** 4, 1 - 0.5 * Math.sin(2 * x) ** 2, 'sin4+cos4');
+    near(Math.sin(x) + Math.sin(0.3), 2 * Math.sin((x + 0.3) / 2) * Math.cos((x - 0.3) / 2), 'sum to product'); }
+  { let mx = -1e9; for (let t = 0; t < 36000; t++) mx = Math.max(mx, 3 * sin(t / 100) + 4 * cos(t / 100)); ok(Math.abs(mx - 5) < 1e-4, 'cheat-num', 'max of 3sin+4cos'); }
+  near(1 - 2 * (3 / 5) ** 2, 7 / 25, 'cos 2a from sin a = 3/5');
+  // regular tetrahedron and octahedron
+  { const V = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], sub = (p, q) => p.map((x, i) => x - q[i]), dot = (p, q) => p.reduce((s, x, i) => s + x * q[i], 0), cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const a = Math.hypot(...sub(V[0], V[1])), vol = Math.abs(dot(sub(V[1], V[0]), cr(sub(V[2], V[0]), sub(V[3], V[0])))) / 6;
+    near(vol, a ** 3 * r2 / 12, 'tetra volume'); near(Math.hypot(...V[0]), a * r6 / 4, 'tetra R'); near(1 / r3, a * r6 / 12, 'tetra r'); near(4 / r3, a * r6 / 3, 'tetra height');
+    near(-dot(V[0], V[1]) / 3, 1 / 3, 'tetra dihedral cos'); near(3 * (a * r6 / 12), a * r6 / 4, 'R = 3r');
+    near(4 / 3, Math.SQRT2 ** 3 * r2 / 3, 'octahedron volume'); }
+  const heron = (a, b, c) => { const s = (a + b + c) / 2; return Math.sqrt(s * (s - a) * (s - b) * (s - c)); };
+  near(heron(13, 14, 15), 84, 'Heron 13-14-15'); near(heron(5, 5, 6), 12, 'Heron 5-5-6'); near(heron(7, 8, 9), 12 * r5, 'Heron 7-8-9'); near(heron(3, 4, 5), 6, 'Heron 3-4-5');
+  [[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [20, 21, 29], [9, 40, 41]].forEach(([a, b, c]) => eq(a * a + b * b, c * c, 'Pythagorean triple ' + a));
+  near(360 / (180 - 179.998), 180000, 'polygon with interior angle 179.998');
+  near(heron(5, 5, 5) , 25 * r3 / 4, 'equilateral area'); near(2 * (1 + r2), 4.82842712474619, 'octagon constant'); near(3 * r3 / 2, 2.598076211353316, 'hexagon constant');
+  // numbers and counting
+  const F = n => (n <= 1 ? 1 : n * F(n - 1)), Cn = (n, k) => F(n) / (F(k) * F(n - k));
+  eq(Cn(8, 3), 56, 'C(8,3)'); eq(Cn(12, 2), 66, 'C(12,2)'); eq(Cn(9, 2), 36, 'C(9,2)'); eq(Cn(7, 3), 35, 'C(7,3)'); eq(Cn(5, 2) * Cn(6, 3), 200, 'committee');
+  eq(F(11) / (F(4) * F(4) * F(2)), 34650, 'MISSISSIPPI'); eq(F(6) / (F(3) * F(2)), 60, 'BANANA'); eq(F(7) / (F(2) * F(2)), 1260, 'ARRANGE'); eq(F(9), 362880, '9!');
+  eq(Cn(5, 3) * 8, 80, 'coefficient of x^3 in (2x+1)^5'); eq(Cn(6, 4), 15, 'constant term'); 
+  { // derangements by brute force
+    const perms = (n) => { const out = []; const rec = (a, rest) => { if (!rest.length) out.push(a); else rest.forEach((x, i) => rec(a.concat(x), rest.slice(0, i).concat(rest.slice(i + 1)))); }; rec([], Array.from({ length: n }, (_, i) => i)); return out; };
+    const der = [1, 2, 3, 4, 5, 6].map(n => perms(n).filter(p => p.every((x, i) => x !== i)).length); eq(der.join(','), '0,1,2,9,44,265', 'derangements'); }
+  { let c = 0; for (let m = 0; m < 1024; m++) if ((m & (m >> 1)) === 0) c++; eq(c, 144, 'subsets of {1..10} with no two consecutive'); }
+  { let c = 0, sum = 0; for (let n = 1000; n <= 9999; n++) { const d = String(n).split(''); if (new Set(d).size === 4) c++; } eq(c, 4536, '4-digit numbers with distinct digits');
+    for (const x of [123, 132, 213, 231, 312, 321]) sum += x; eq(sum, 1332, 'sum of permutations of 1,2,3'); }
+  eq([1, 2, 3, 4, 5, 6, 7, 8].map(n => Math.floor(n * (n + 2) * (2 * n + 1) / 8)).join(','), '1,5,13,27,48,78,118,170', 'triangles in a triangular grid');
+  eq([1, 2, 3, 4, 5].map(n => n * (n + 1) / 2 + 1).join(','), '2,4,7,11,16', 'regions from lines'); eq([1, 2, 3, 4].map(n => n * n - n + 2).join(','), '2,4,8,14', 'regions from circles'); eq([1, 2, 3, 4].map(n => (n ** 3 + 5 * n + 6) / 6).join(','), '2,4,8,15', 'regions from planes');
+  eq([0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => Cn(2 * n, n) / (n + 1)).join(','), '1,1,2,5,14,42,132,429,1430', 'Catalan');
+  eq(Cn(9, 2) ** 2, 1296, 'rectangles on a chessboard'); eq([1, 2, 3, 4, 5, 6, 7, 8].reduce((a, n) => a + n * n, 0), 204, 'squares on a chessboard');
+  { let q = 0n, big = 1n; for (let i = 2n; i <= 100n; i++) big *= i; for (let p = 5n; p <= 100n; p *= 5n) q += 100n / p; eq(Number(q), 24, 'trailing zeros of 100!'); eq(Math.floor(50 / 5) + Math.floor(50 / 25), 12, 'trailing zeros of 50!');
+    const mp = (b, e, m) => { let r = 1n; b %= m; while (e > 0n) { if (e & 1n) r = r * b % m; b = b * b % m; e >>= 1n; } return r; };
+    eq(Number(mp(7n, 2026n, 10n)), 9, 'last digit of 7^2026'); eq(Number(mp(3n, 2026n, 10n)), 9, 'last digit of 3^2026'); eq(2026 % 4, 2, '2026 mod 4'); }
+  { let d = 0; for (let k = 1; k <= 360; k++) if (360 % k === 0) d++; eq(d, 24, 'number of divisors of 360'); }
+  eq(100 * 101 / 2, 5050, 'Gauss'); eq(3 * (33 * 34 / 2), 1683, 'multiples of 3 up to 100'); eq(9 + 90 * 2 + 3, 192, 'digits used by 1..100'); eq(20 * (2 * 5 + 19 * 3) / 2, 670, 'AP sum');
+  { const S = n => n * n + n; eq(S(7) - S(6), 14, 'a7 from S_n = n^2 + n'); eq(S(7), 56, 'S7'); }
+  { let a = 2; const seq = [a]; for (let i = 0; i < 4; i++) { a = 2 * a + 1; seq.push(a); } eq(seq.join(','), '2,5,11,23,47', 'a_{n+1} = 2a_n + 1');
+    let b = 1; const s2 = [b]; for (let n = 1; n < 5; n++) { b += 2 * n; s2.push(b); } eq(s2.join(','), '1,3,7,13,21', 'a_{n+1} = a_n + 2n'); }
+  { const f = x => (x + 3) / (x - 2), g = x => (2 * x + 3) / (x - 1); for (const x of [-4, 0.5, 3, 7.25]) near(f(g(x)), x, 'inverse of (x+3)/(x-2) at ' + x); }
+  eq((200 + 400) / 20, 30, 'train through tunnel'); near(2 * 60 * 40 / (60 + 40), 48, 'harmonic mean 60,40'); near(240 / (120 / 60 + 120 / 40), 48, 'average speed');
+  eq(Math.abs(30 * 4 - 5.5 * 30), 45, 'clock 4:30'); near(Math.abs(30 * 3 - 5.5 * 15), 7.5, 'clock 3:15');
+  { let ov = 0, perp = 0; for (let k = 0; k < 100; k++) { if (360 * k / 5.5 < 720 - 1e-9) ov++; } for (const off of [90, 270]) for (let k = 0; k < 100; k++) if ((360 * k + off) / 5.5 < 720 - 1e-9) perp++; eq(ov, 11, 'hands overlap per 12 h'); eq(perp, 22, 'hands perpendicular per 12 h'); near(720 / 11, 65 + 5 / 11, 'overlap interval'); }
+  eq(Math.ceil((10 - 3) / (3 - 2)) + 1, 8, 'snail');
+  // complex numbers
+  { const mul = (p, q) => [p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0]], div = (p, q) => { const d = q[0] ** 2 + q[1] ** 2; return [(p[0] * q[0] + p[1] * q[1]) / d, (p[1] * q[0] - p[0] * q[1]) / d]; };
+    const pw = (p, n) => { let r = [1, 0]; for (let i = 0; i < n; i++) r = mul(r, p); return r; };
+    eq(pw([1, 1], 2).join(), '0,2', '(1+i)^2'); eq(pw([1, 1], 4).join(), '-4,0', '(1+i)^4'); eq(pw([3, 4], 2).join(), '-7,24', '(3+4i)^2'); eq(pw([0, 1], 2026).join(), '-1,0', 'i^2026'); eq(pw([0, 1], 7).join(), '0,-1', 'i^7');
+    eq(div([1, 1], [1, -1]).join(), '0,1', '(1+i)/(1-i)'); eq(mul([2, 3], [1, -1]).join(), '5,1', '(2+3i)(1-i)');
+    const q = div([1, 2], [3, -1]); near(q[0], 0.1, 're (1+2i)/(3-i)'); near(q[1], 0.7, 'im (1+2i)/(3-i)');
+    const w = [-0.5, r3 / 2], w2 = mul(w, w); near(w[0] + w2[0] + 1, 0, '1+w+w^2 re'); near(w[1] + w2[1], 0, '1+w+w^2 im'); const w3 = mul(w2, w); near(w3[0], 1, 'w^3'); near(w3[1], 0, 'w^3 im');
+    const t = mul([1 - w[0], -w[1]], [1 - w2[0], -w2[1]]); near(t[0], 3, '(1-w)(1-w^2)'); }
+  // probability and statistics
+  { let c7 = 0, six = 0, ge10 = 0, gt7 = 0, dbl = 0; const sums = {}; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { sums[a + b] = (sums[a + b] || 0) + 1; if (a + b === 7) c7++; if (a === 6 || b === 6) six++; if (a + b >= 10) ge10++; if (a + b > 7) gt7++; if (a === b) dbl++; }
+    eq([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(s => sums[s]).join(','), '1,2,3,4,5,6,5,4,3,2,1', 'sum of two dice'); eq(c7 + ',' + six + ',' + ge10 + ',' + gt7 + ',' + dbl, '6,11,6,15,6', 'two-dice counts');
+    let s10 = 0, s9 = 0; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) for (let c = 1; c <= 6; c++) { if (a + b + c === 10) s10++; if (a + b + c === 9) s9++; } eq(s10 + ',' + s9, '27,25', 'three dice');
+    near(1 - (5 / 6) ** 4, 671 / 1296, 'at least one six in 4'); near((4 / 52) * (3 / 51), 1 / 221, 'two aces'); near(3 / 51, 1 / 17, 'same rank');
+    let pn = 1; for (let i = 0; i < 23; i++) pn *= (365 - i) / 365; near(1 - pn, 0.5072972343239857, 'birthday paradox n=23');
+    near(0.01 * 0.99 / (0.01 * 0.99 + 0.99 * 0.05), 1 / 6, 'Bayes example'); near((3 / 5) * (2 / 4), 0.3, 'two red balls'); near(0.4 + 0.5 - 0.2, 0.7, 'P(AuB)'); near(3 / 8, Cn(3, 2) / 8, 'two heads in three');
+    near(3.5, [1, 2, 3, 4, 5, 6].reduce((a, x) => a + x, 0) / 6, 'E die'); near(35 / 12, [1, 2, 3, 4, 5, 6].reduce((a, x) => a + x * x, 0) / 6 - 3.5 ** 2, 'Var die'); }
+  { const xs = [1, 2, 3, 4, 5], m = 3, v = xs.reduce((a, x) => a + x * x, 0) / 5 - m * m; near(v, 2, 'variance of 1..5'); near(v, (25 - 1) / 12, '(n^2-1)/12');
+    const ds = [2, 4, 4, 6, 9]; near(ds.reduce((a, x) => a + x, 0) / 5, 5, 'mean 2,4,4,6,9'); near((70 + 18) / 11, 8, 'mean after adding 18'); near((40 - 18) / 2, 11, 'mean of the other two'); }
+  { // cubic: stationary points exist iff b^2 - 3ac > 0; inflection at -b/(3a); Vieta for quadratics
+    const a = 2, b = -3, c = -1; near(-b / (3 * a), 0.5, 'inflection'); ok(b * b - 3 * a * c > 0, 'cheat-num', 'cubic has two critical points');
+    const A = 1, B = -5, Cc = 6, disc = B * B - 4 * A * Cc; near((-B + Math.sqrt(disc)) / (2 * A) + (-B - Math.sqrt(disc)) / (2 * A), -B / A, 'Vieta sum'); near(((-B + Math.sqrt(disc)) / 2) * ((-B - Math.sqrt(disc)) / 2), Cc / A, 'Vieta product'); }
+  { // geometry examples
+    near(Math.abs(25) / Math.hypot(3, 4), 5, 'tangent line distance'); near(Math.hypot(6, 8), 10, 'rectangle diagonal'); near(Math.hypot(3, 4, 12), 13, 'box diagonal'); near(Math.sqrt(5 * 5 + 12 * 12), 13, '5-12-13');
+    near(5 * 12 / 13, 60 / 13, 'altitude'); near((5 + 12 - 13) / 2, 2, 'inradius'); near(Math.sqrt(16 * 3), 4 * r3, 'cube diagonal 4');
+    near(Math.PI * 3 * 3 * 4 / 3, 12 * Math.PI, 'cone volume'); near(Math.PI * 3 * 5, 15 * Math.PI, 'cone lateral'); near(4 / 3 * Math.PI * 27, 36 * Math.PI, 'sphere'); near(2 * Math.PI * 2 * (2 + 5), 28 * Math.PI, 'cylinder total');
+    near((-4) * (-1) + 4 * (-1), 0, 'perpendicular vectors (-4,4) and (-1,-1)'); near(5 - 3, 2, 'distance between circles'); }
+  near(Math.log(8) / Math.log(2), 3, 'log2 8'); near(Math.log10(2), 0.30102999566398114, 'log10 2'); near(Math.log10(3), 0.47712125471966244, 'log10 3'); near(Math.log(2), 0.6931471805599453, 'ln 2'); near(Math.log(10), 2.302585092994046, 'ln 10');
+  near(47 * 53, 2491, '47*53'); near(47 * 47, 2209, '47^2'); near(35 * 35, 1225, '35^2'); near(2 ** 100, 1.2676506002282294e30, '2^100'); near(Math.floor(Math.log10(2 ** 100)) + 1, 31, 'digits of 2^100');
+}
+
 // ---------------------------------------------------------------- bank counts
 const cnt = H.countBank();
 console.log('\nBank (generators / fixed) per topic:');
